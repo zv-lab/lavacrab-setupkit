@@ -3,7 +3,6 @@
            {%- if field.value and field.value != "0" %} checked{% endif %}
            {%- if field.error %} aria-invalid="true"{% endif %}
            {%- if described %} aria-describedby="{{ described }}"{% endif %}
-           {%- if first %} autofocus{% endif %}
            {%- for name, value in field.attributes %} {{ name }}="{{ value }}"{% endfor %}>
     <span class="sk-choice-text">
         <span class="sk-choice-label">{{ field.label }}</span>

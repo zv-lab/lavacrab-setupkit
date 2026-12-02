@@ -900,6 +900,11 @@
     box-shadow: 0 0 0 4px var(--sk-field-ring);
 }
 
+/* Headings take focus after a page swaps in, for screen readers; they need no ring. */
+.sk-title:focus {
+    outline: none;
+}
+
 .sk-control::placeholder {
     color: var(--sk-field-placeholder);
     opacity: 1;

@@ -158,6 +158,12 @@ function enhancePasswords(root) {
 function enhanceForms(root) {
     root.querySelectorAll('form[data-busy]').forEach((form) => {
         form.addEventListener('submit', (event) => {
+            // One request at a time: a second press would race the first to the page.
+            if (form.dataset.sending) {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.sending = 'true';
             const button = form.querySelector('button[type="submit"]');
             form.querySelectorAll('[data-reveal]').forEach((reveal) => {
                 root.querySelector(`#${CSS.escape(reveal.dataset.reveal)}`).type = 'password';
@@ -238,6 +244,11 @@ function enhance(root) {
 
 // The address changed under a swapped page; load what it points to.
 window.addEventListener('popstate', () => window.location.reload());
+
+// Coming back to a page the browser kept in memory would show a form still busy; start it fresh.
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) window.location.reload();
+});
 
 enhance(document);
 announce(noticeOf(document));

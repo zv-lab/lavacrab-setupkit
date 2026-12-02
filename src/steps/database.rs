@@ -150,8 +150,8 @@ pub(crate) async fn ping(connection: &ConnectionConfig) -> laravel::Result<()> {
 fn describe(error: &laravel::Error) -> String {
     let mut text = String::new();
     for cause in error.chain() {
-        let cause = cause.to_string();
-        if !text.contains(&cause) {
+        let cause = tidy(&cause.to_string());
+        if !cause.is_empty() && !text.contains(&cause) {
             text = if text.is_empty() {
                 cause
             } else {
@@ -161,6 +161,73 @@ fn describe(error: &laravel::Error) -> String {
     }
 
     text
+}
+
+/// A driver's error without the pool's wrapping and the server's source line, which say nothing
+/// to someone setting up.
+fn tidy(text: &str) -> String {
+    let mut text = text.trim();
+    for wrapper in ["error returned from database: ", "error communicating with database: "] {
+        if let Some(start) = text.find(wrapper) {
+            text = &text[start + wrapper.len()..];
+        }
+    }
+    if let Some(start) = text.find("couldn't acquire a connection to database")
+        && let Some(end) = text[start..].find(": ")
+    {
+        text = &text[start + end + 2..];
+    }
+    let text = match text.rfind(" at line ") {
+        Some(at) if text[at + 9..].chars().all(|c| c.is_ascii_digit()) => &text[..at],
+        _ => text,
+    };
+
+    text.trim().to_owned()
+}
+
+/// Why connecting failed, pointed at the field to fix when the driver says which.
+fn rejection(error: &laravel::Error, credentials: &Credentials, driver: Driver) -> Rejection {
+    let detail = describe(error);
+    let text = detail.to_lowercase();
+    let port = if credentials.port.is_empty() {
+        driver.default_port().to_string()
+    } else {
+        credentials.port.clone()
+    };
+
+    if text.contains("password authentication failed") || text.contains("access denied for user") {
+        Rejection::field("password", "The server turned down this username and password.")
+    } else if text.contains("no password") {
+        Rejection::field("password", "The server wants a password for this user.")
+    } else if text.contains("role") && text.contains("does not exist") {
+        Rejection::field("username", "There's no user called :username on this server.")
+            .with("username", &credentials.username)
+    } else if (text.contains("database") && text.contains("does not exist")) || text.contains("unknown database") {
+        Rejection::field(
+            "database",
+            "There's no database called :database on this server. Create it first, or check the name.",
+        )
+        .with("database", &credentials.database)
+    } else if [
+        "refused",
+        "timed out",
+        "lookup address",
+        "not known",
+        "no such host",
+        "unreachable",
+    ]
+    .iter()
+    .any(|sign| text.contains(sign))
+    {
+        Rejection::field(
+            "host",
+            "Nothing answered at :host::port. Check the host and port, and that the database server is running.",
+        )
+        .with("host", &credentials.host)
+        .with("port", port)
+    } else {
+        Rejection::message("Couldn't connect with these details.").detail(detail)
+    }
 }
 
 /// The connection the application uses now: the one it started with, or the one setup chose.
@@ -359,7 +426,7 @@ impl Step for Database {
         let connection = ConnectionConfig::new(url.clone());
         ping(&connection)
             .await
-            .map_err(|error| Rejection::message("Couldn't connect with these details.").detail(describe(&error)))?;
+            .map_err(|error| rejection(&error, &credentials, driver))?;
 
         let name = driver.connection();
         runtime
@@ -395,6 +462,20 @@ mod tests {
         let url = credentials.url(Driver::Postgres);
         assert_eq!(url, "postgres://app:p%40ss%3Aw%2Frd%3F%23@db.internal:5433/crab%20hunt");
         assert_eq!(Credentials::parse(&url), credentials);
+    }
+
+    #[test]
+    fn driver_errors_lose_their_wrapping() {
+        assert_eq!(
+            super::tidy(
+                "couldn't acquire a connection to database `on-demand`: error returned from database: database \"nope\" does not exist at line 1014"
+            ),
+            "database \"nope\" does not exist"
+        );
+        assert_eq!(
+            super::tidy("Connection refused (os error 111)"),
+            "Connection refused (os error 111)"
+        );
     }
 
     #[test]

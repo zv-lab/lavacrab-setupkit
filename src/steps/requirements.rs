@@ -81,7 +81,12 @@ impl Step for Requirements {
     }
 }
 
-/// A path as the visitor reads it: relative paths without the leading `./`.
+/// A path as the visitor reads it: relative paths without the leading `./`, with forward slashes
+/// on every system.
 fn shown(path: &std::path::Path) -> String {
-    path.strip_prefix(".").unwrap_or(path).display().to_string()
+    path.strip_prefix(".")
+        .unwrap_or(path)
+        .display()
+        .to_string()
+        .replace('\\', "/")
 }

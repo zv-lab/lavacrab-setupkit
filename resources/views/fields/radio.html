@@ -5,7 +5,6 @@
                    {%- if option.value == field.value %} checked{% endif %}
                    {%- if field.required %} required{% endif %}
                    {%- if field.error %} aria-invalid="true"{% endif %}
-                   {%- if loop.first and first %} autofocus{% endif %}
                    {%- for name, value in field.attributes %} {{ name }}="{{ value }}"{% endfor %}>
             <span class="sk-choice-text">
                 <span class="sk-choice-label">{{ option.label }}</span>
