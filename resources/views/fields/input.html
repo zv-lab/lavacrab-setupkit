@@ -1,0 +1,12 @@
+{#- Text, email, password, number and URL fields. -#}
+<div class="sk-input{% if field.kind == "password" %} has-reveal{% endif %}">
+    <input class="sk-control" type="{{ "text" if field.kind == "number" else field.kind }}" value="{{ field.value }}"
+           {%- if field.kind == "number" %} inputmode="numeric"{% endif %}
+           {%- if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}
+           {%- if field.autocomplete %} autocomplete="{{ field.autocomplete }}"{% endif %}
+           {% include "setupkit::fields.attributes" %}>
+    {% if field.kind == "password" %}
+        <button type="button" class="sk-reveal" data-reveal="{{ id }}"
+                data-show="{{ "Show"|t(locale) }}" data-hide="{{ "Hide"|t(locale) }}" aria-pressed="false" hidden>{{ "Show"|t(locale) }}</button>
+    {% endif %}
+</div>

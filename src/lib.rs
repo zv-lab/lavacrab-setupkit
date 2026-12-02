@@ -46,7 +46,7 @@ use laravel::foundation::ServiceProvider;
 pub use async_trait::async_trait;
 pub use env_file::EnvFile;
 pub use extend::{Extension, Labels, RequireHttps, Requirement};
-pub use step::{Check, CheckState, Context, Field, FieldKind, Input, Rejection, Step, Width};
+pub use step::{Check, CheckState, Choice, Context, Field, FieldKind, Input, Rejection, Step, Width};
 pub use steps::database::Driver;
 pub use theme::{Rail, Scheme, Theme, Toasts};
 

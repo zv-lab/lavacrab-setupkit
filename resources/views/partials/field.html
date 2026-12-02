@@ -1,54 +1,25 @@
-{% if field.kind == "checkbox" %}
-<div class="sk-field is-{{ field.width }} is-checkbox{% if field.error %} has-error{% endif %}" data-field="{{ field.name }}">
-    <label class="sk-checkbox" for="field-{{ field.name }}">
-        <input class="sk-checkbox-box" id="field-{{ field.name }}" name="{{ field.name }}" type="checkbox" value="1"
-               {% if field.value and field.value != "0" %}checked{% endif %}
-               {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% elif field.help %}aria-describedby="help-{{ field.name }}"{% endif %}>
-        <span class="sk-checkbox-text">
-            <span class="sk-checkbox-label">{{ field.label }}</span>
-            {% if field.error %}
-                <span class="sk-field-error" id="error-{{ field.name }}">{{ field.error }}</span>
-            {% elif field.help %}
-                <span class="sk-help" id="help-{{ field.name }}">{{ field.help }}</span>
-            {% endif %}
-        </span>
-    </label>
-</div>
-{% else %}
-<div class="sk-field is-{{ field.width }}{% if field.error %} has-error{% endif %}" data-field="{{ field.name }}">
-    <label class="sk-label" for="field-{{ field.name }}">
-        {{ field.label }}
-        {% if not field.required %}<span class="sk-optional">{{ "optional"|t(locale) }}</span>{% endif %}
-    </label>
-
-    {% if field.kind == "select" %}
-        <select class="sk-control" id="field-{{ field.name }}" name="{{ field.name }}"
-                {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% endif %}>
-            {% for value, label in field.options %}
-                <option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
+{#- One form field: its label, the control its kind draws, then help or an error. -#}
+{% set id = "field-" ~ field.name %}
+{% set described = ("error-" ~ field.name) if field.error else (("help-" ~ field.name) if field.help else "") %}
+<div class="sk-field is-{{ field.width }} is-{{ field.kind }}{% if field.error %} has-error{% endif %}{% if field.class %} {{ field.class }}{% endif %}"
+     data-field="{{ field.name }}" data-kind="{{ field.kind }}">
+    {% if field.kind == "checkbox" %}
+        {% include field.view %}
+    {% elif field.kind == "radio" %}
+        <fieldset class="sk-fieldset"{% if described %} aria-describedby="{{ described }}"{% endif %}>
+            <legend class="sk-label">
+                {{ field.label }}
+                {% if not field.required %}<span class="sk-optional">{{ "optional"|t(locale) }}</span>{% endif %}
+            </legend>
+            {% include field.view %}
+        </fieldset>
+        {% include "setupkit::fields.message" %}
     {% else %}
-        <div class="sk-input{% if field.kind == "password" %} has-reveal{% endif %}">
-            <input class="sk-control" id="field-{{ field.name }}" name="{{ field.name }}"
-                   type="{{ "text" if field.kind == "number" else field.kind }}"
-                   {% if field.kind == "number" %}inputmode="numeric"{% endif %}
-                   value="{{ field.value }}"
-                   {% if field.required %}required{% endif %}
-                   {% if field.autocomplete %}autocomplete="{{ field.autocomplete }}"{% endif %}
-                   {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% elif field.help %}aria-describedby="help-{{ field.name }}"{% endif %}
-                   {% if first %}autofocus{% endif %}>
-            {% if field.kind == "password" %}
-                <button type="button" class="sk-reveal" data-reveal="field-{{ field.name }}"
-                        data-show="{{ "Show"|t(locale) }}" data-hide="{{ "Hide"|t(locale) }}" aria-pressed="false" hidden>{{ "Show"|t(locale) }}</button>
-            {% endif %}
-        </div>
-    {% endif %}
-
-    {% if field.error %}
-        <p class="sk-field-error" id="error-{{ field.name }}">{{ field.error }}</p>
-    {% elif field.help %}
-        <p class="sk-help" id="help-{{ field.name }}">{{ field.help }}</p>
+        <label class="sk-label" for="{{ id }}">
+            {{ field.label }}
+            {% if not field.required %}<span class="sk-optional">{{ "optional"|t(locale) }}</span>{% endif %}
+        </label>
+        {% include field.view %}
+        {% include "setupkit::fields.message" %}
     {% endif %}
 </div>
-{% endif %}

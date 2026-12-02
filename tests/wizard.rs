@@ -95,6 +95,44 @@ impl Extension for Demo {
     }
 }
 
+/// Every kind of field, to see how each is drawn.
+struct Profile;
+
+#[async_trait]
+impl Step for Profile {
+    fn key(&self) -> &'static str {
+        "profile"
+    }
+
+    fn title(&self) -> &'static str {
+        "Profile"
+    }
+
+    fn description(&self) -> &'static str {
+        "About the team."
+    }
+
+    async fn fields(&self, _context: &Context) -> laravel::Result<Vec<Field>> {
+        Ok(vec![
+            Field::url("website", "Website").placeholder("https://acme.test"),
+            Field::textarea("about", "About").rows(6).attribute("maxlength", "500"),
+            Field::select("size", "Team size", [("small", "Small"), ("large", "Large")]).placeholder("Choose one"),
+            Field::radio("plan", "Plan", [("free", "Free"), ("pro", "Pro")])
+                .value("pro")
+                .hint("pro", "Everything, for teams."),
+            Field::custom("motto", "Motto", "setupkit::fields.textarea").class("is-motto"),
+        ])
+    }
+
+    async fn is_complete(&self, _context: &Context) -> laravel::Result<bool> {
+        Ok(false)
+    }
+
+    async fn run(&self, _context: &Context, _input: &Input) -> Result<(), Rejection> {
+        Err(Rejection::field("plan", "Pick a plan."))
+    }
+}
+
 fn configure() -> ApplicationBuilder {
     configure_with(SetupKit::new("Acme").step(Greeting).home("/home"))
 }
@@ -387,6 +425,10 @@ async fn toasts_can_be_turned_off() {
         .assert_dont_see_html(r#"id="sk-toasts""#);
 }
 
+fn create_with_profile() -> Application {
+    configure_with(SetupKit::new("Acme").step(Profile)).create()
+}
+
 fn create_extended() -> Application {
     configure_with(SetupKit::new("Acme").step(Greeting).extend(Demo)).create()
 }
@@ -413,7 +455,7 @@ async fn extensions_place_steps_among_the_others_and_reword_them(app: Applicatio
         .await
         .assert_ok()
         .assert_see("Step 3 of 4")
-        .assert_see_html(r#"type="checkbox" value="1""#)
+        .assert_see_html(r#"type="checkbox" id="field-demo" name="demo" value="1""#)
         .assert_see("Three sample greetings.");
 
     app.get("/install/greeting")
@@ -483,4 +525,39 @@ async fn https_can_be_required_except_on_this_computer(app: Application) -> lara
         .assert_see("Not needed while setting up on this computer.");
 
     Ok(())
+}
+
+#[laravel::test(app = create_with_profile)]
+async fn every_kind_of_field_has_a_component(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.get("/install/profile")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see_html(r#"type="url" value="" placeholder="https://acme.test""#)
+        .assert_see_html(r#"<textarea class="sk-control sk-textarea" rows="6""#)
+        .assert_see_html(r#"maxlength="500""#)
+        .assert_see_html(r#"<option value="" disabled selected>Choose one</option>"#)
+        .assert_see_html(r#"<svg class="sk-select-icon""#)
+        .assert_see_html(r#"<legend class="sk-label">"#)
+        .assert_see_html(r#"type="radio" name="plan" value="pro" checked"#)
+        .assert_see("Everything, for teams.")
+        .assert_see_html(r#"is-custom is-motto""#);
+
+    app.post("/install/profile")
+        .cookie("setupkit_token", &token)
+        .form([("plan", "free")])
+        .await
+        .assert_unprocessable()
+        .assert_see("Pick a plan.")
+        .assert_see_html(r#"type="radio" name="plan" value="free" checked"#);
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "without event handlers")]
+fn a_field_refuses_event_handler_attributes() {
+    let _ = Field::text("name", "Name").attribute("onfocus", "alert(1)");
 }

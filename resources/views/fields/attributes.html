@@ -1,0 +1,7 @@
+{#- What every control carries: its name, state for assistive technology, and the field's own attributes. -#}
+id="{{ id }}" name="{{ field.name }}"
+{%- if field.required %} required{% endif %}
+{%- if field.error %} aria-invalid="true"{% endif %}
+{%- if described %} aria-describedby="{{ described }}"{% endif %}
+{%- if first %} autofocus{% endif %}
+{%- for name, value in field.attributes %} {{ name }}="{{ value }}"{% endfor -%}

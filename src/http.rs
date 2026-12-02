@@ -557,9 +557,22 @@ struct FieldView {
     help: Option<String>,
     required: bool,
     autocomplete: Option<&'static str>,
-    options: Vec<(String, String)>,
+    options: Vec<ChoiceView>,
     width: Width,
     error: Option<String>,
+    placeholder: Option<String>,
+    class: Option<String>,
+    rows: u8,
+    attributes: Vec<(String, String)>,
+    /// The view that draws the control.
+    view: String,
+}
+
+#[derive(Serialize)]
+struct ChoiceView {
+    value: String,
+    label: String,
+    hint: Option<String>,
 }
 
 /// Finds the step at `key`, or where the visitor should be instead.
@@ -641,10 +654,19 @@ async fn render_step(
                 options: field
                     .options
                     .into_iter()
-                    .map(|(value, label)| (value, context.translate(&label)))
+                    .map(|choice| ChoiceView {
+                        label: context.translate(&choice.label),
+                        hint: choice.hint.map(|hint| context.translate(&hint)),
+                        value: choice.value,
+                    })
                     .collect(),
                 width: field.width,
                 error: rejection.fields.get(field.name).map(|message| translate_with(message)),
+                placeholder: field.placeholder.map(|placeholder| context.translate(placeholder)),
+                class: field.class,
+                rows: field.rows,
+                attributes: field.attributes,
+                view: field.view.unwrap_or_else(|| field.kind.view().to_owned()),
             })
             .collect(),
         error: rejection.message.as_deref().map(translate_with),

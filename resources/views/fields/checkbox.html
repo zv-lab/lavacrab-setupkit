@@ -1,0 +1,16 @@
+<label class="sk-choice" for="{{ id }}">
+    <input class="sk-choice-mark" type="checkbox" id="{{ id }}" name="{{ field.name }}" value="1"
+           {%- if field.value and field.value != "0" %} checked{% endif %}
+           {%- if field.error %} aria-invalid="true"{% endif %}
+           {%- if described %} aria-describedby="{{ described }}"{% endif %}
+           {%- if first %} autofocus{% endif %}
+           {%- for name, value in field.attributes %} {{ name }}="{{ value }}"{% endfor %}>
+    <span class="sk-choice-text">
+        <span class="sk-choice-label">{{ field.label }}</span>
+        {% if field.error %}
+            <span class="sk-field-error" id="error-{{ field.name }}">{{ field.error }}</span>
+        {% elif field.help %}
+            <span class="sk-choice-hint" id="help-{{ field.name }}">{{ field.help }}</span>
+        {% endif %}
+    </span>
+</label>

@@ -1,0 +1,4 @@
+<textarea class="sk-control sk-textarea" rows="{{ field.rows }}"
+          {%- if field.placeholder %} placeholder="{{ field.placeholder }}"{% endif %}
+          {%- if field.autocomplete %} autocomplete="{{ field.autocomplete }}"{% endif %}
+          {% include "setupkit::fields.attributes" %}>{{ field.value }}</textarea>

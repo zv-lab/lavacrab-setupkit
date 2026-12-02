@@ -1,0 +1,11 @@
+<div class="sk-select">
+    <select class="sk-control"{% if field.autocomplete %} autocomplete="{{ field.autocomplete }}"{% endif %} {% include "setupkit::fields.attributes" %}>
+        {% if field.placeholder %}
+            <option value="" disabled{% if not field.value %} selected{% endif %}>{{ field.placeholder }}</option>
+        {% endif %}
+        {% for option in field.options %}
+            <option value="{{ option.value }}"{% if option.value == field.value %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+    </select>
+    <svg class="sk-select-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+</div>

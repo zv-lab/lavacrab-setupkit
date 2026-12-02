@@ -1,0 +1,5 @@
+{% if field.error %}
+    <p class="sk-field-error" id="error-{{ field.name }}">{{ field.error }}</p>
+{% elif field.help %}
+    <p class="sk-help" id="help-{{ field.name }}">{{ field.help }}</p>
+{% endif %}

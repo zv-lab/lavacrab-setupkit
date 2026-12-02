@@ -46,6 +46,20 @@
     --sk-rail-width: 17.5rem;
     --sk-content-width: 44rem;
 
+    /* Form controls: inputs, textareas, selects, radios and checkboxes. */
+    --sk-field-height: 2.75rem;
+    --sk-field-padding: 0.875rem;
+    --sk-field-bg: var(--sk-surface);
+    --sk-field-ink: var(--sk-ink);
+    --sk-field-placeholder: var(--sk-muted);
+    --sk-field-radius: var(--sk-radius-control);
+    --sk-field-ring: color-mix(in oklab, var(--sk-accent) 18%, transparent);
+    --sk-field-gap: 0.375rem;
+    --sk-choice-bg: var(--sk-surface);
+    --sk-choice-bg-checked: color-mix(in oklab, var(--sk-accent) 5%, var(--sk-surface));
+    --sk-choice-line-checked: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-field-line));
+    --sk-choice-mark-size: 18px;
+
     /* The rail filled with the accent; `data-rail="surface"` swaps these. */
     --sk-rail-bg: var(--sk-accent);
     --sk-rail-glow: color-mix(in oklab, var(--sk-accent) 68%, white);
@@ -822,7 +836,7 @@
 .sk-field {
     display: grid;
     align-content: start;
-    gap: 0.375rem;
+    gap: var(--sk-field-gap);
     grid-column: span 6;
 }
 
@@ -860,12 +874,12 @@
 
 .sk-control {
     width: 100%;
-    height: 2.75rem;
-    padding: 0 0.875rem;
+    height: var(--sk-field-height);
+    padding: 0 var(--sk-field-padding);
     border: 1px solid var(--sk-field-line);
-    border-radius: var(--sk-radius-control);
-    background: var(--sk-surface);
-    color: var(--sk-ink);
+    border-radius: var(--sk-field-radius);
+    background: var(--sk-field-bg);
+    color: var(--sk-field-ink);
     font: inherit;
     transition:
         border-color 120ms,
@@ -883,7 +897,12 @@
 .sk-control:focus {
     outline: none;
     border-color: var(--sk-accent);
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 18%, transparent);
+    box-shadow: 0 0 0 4px var(--sk-field-ring);
+}
+
+.sk-control::placeholder {
+    color: var(--sk-field-placeholder);
+    opacity: 1;
 }
 
 .sk-control[aria-invalid='true'] {
@@ -930,62 +949,167 @@
     font-weight: 500;
 }
 
-/* A box to tick, drawn as one clickable row so its explanation reads as part of the choice. */
-.sk-checkbox {
+/* Several lines of text. */
+.sk-textarea {
+    height: auto;
+    min-height: calc(var(--sk-field-height) * 1.6);
+    padding: 0.625rem var(--sk-field-padding);
+    line-height: 1.5;
+    resize: vertical;
+}
+
+/* A drop-down drawn like the other controls, with its own chevron. */
+.sk-select {
+    position: relative;
+}
+
+.sk-select .sk-control {
+    appearance: none;
+    padding-right: calc(var(--sk-field-padding) + 1.75rem);
+    cursor: pointer;
+}
+
+/* While the placeholder is chosen, it reads like an input's placeholder. */
+.sk-select .sk-control:has(option:checked:disabled) {
+    color: var(--sk-field-placeholder);
+}
+
+.sk-select option {
+    color: var(--sk-field-ink);
+}
+
+.sk-select-icon {
+    position: absolute;
+    top: 50%;
+    right: var(--sk-field-padding);
+    width: 16px;
+    height: 16px;
+    translate: 0 -50%;
+    fill: none;
+    stroke: var(--sk-muted);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.sk-select:hover .sk-select-icon {
+    stroke: var(--sk-ink);
+}
+
+/* A radio group: a legend, then options that sit side by side when they fit. */
+.sk-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.sk-fieldset > .sk-label {
+    margin-bottom: var(--sk-field-gap);
+    padding: 0;
+}
+
+.sk-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    gap: 0.5rem;
+}
+
+/* One radio option or a checkbox, drawn as a clickable row so its hint reads as part of it. */
+.sk-choice {
     display: flex;
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.875rem 1rem;
     border: 1px solid var(--sk-field-line);
     border-radius: var(--sk-radius-small);
-    background: var(--sk-surface);
+    background: var(--sk-choice-bg);
     cursor: pointer;
     transition:
         border-color 120ms,
         background-color 120ms;
 }
 
-.sk-checkbox:hover {
+.sk-choice:hover {
     border-color: var(--sk-field-line-hover);
 }
 
-.sk-checkbox:has(:checked) {
-    border-color: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-field-line));
-    background: color-mix(in oklab, var(--sk-accent) 5%, var(--sk-surface));
+.sk-choice:has(:checked) {
+    border-color: var(--sk-choice-line-checked);
+    background: var(--sk-choice-bg-checked);
 }
 
-.sk-checkbox:has(:focus-visible) {
+.sk-choice:has(:focus-visible) {
     border-color: var(--sk-accent);
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 18%, transparent);
+    box-shadow: 0 0 0 4px var(--sk-field-ring);
 }
 
-.has-error .sk-checkbox {
+.has-error .sk-choice {
     border-color: var(--sk-danger);
 }
 
-.sk-checkbox-box {
+.sk-choice-mark {
+    appearance: none;
     flex: none;
-    width: 18px;
-    height: 18px;
+    display: grid;
+    place-content: center;
+    width: var(--sk-choice-mark-size);
+    height: var(--sk-choice-mark-size);
     margin: 1px 0 0;
-    accent-color: var(--sk-accent);
+    border: 1.5px solid var(--sk-field-line-hover);
+    border-radius: max(var(--sk-radius-small) - 3px, 3px);
+    background: var(--sk-field-bg);
     cursor: pointer;
+    transition:
+        background-color 120ms,
+        border-color 120ms;
 }
 
-.sk-checkbox-box:focus-visible {
+.sk-choice-mark[type='radio'] {
+    border-radius: 50%;
+}
+
+.sk-choice-mark:checked {
+    border-color: var(--sk-accent);
+    background: var(--sk-accent);
+}
+
+.sk-choice-mark:checked::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    background: var(--sk-accent-contrast);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.sk-choice-mark[type='radio']:checked::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    clip-path: none;
+}
+
+.sk-choice-mark:focus-visible {
     outline: none;
 }
 
-.sk-checkbox-text {
+.sk-choice-text {
     display: grid;
     gap: 0.125rem;
 }
 
-.sk-checkbox-label {
+.sk-choice-label {
     font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     color: var(--sk-ink);
+}
+
+.sk-choice-hint {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--sk-muted);
 }
 
 .sk-actions {

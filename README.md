@@ -82,11 +82,49 @@ impl Step for CreateAccount {
 }
 ```
 
-- **Fields** are text, email, password, number or select. `Width::Wide`, `Half` and `Narrow` let short fields share a row.
+- **Fields** come ready-made and styled; see [Fields](#fields). `Width::Wide`, `Half` and `Narrow` let short fields share a row.
 - **Checks** show facts above the form: passed, failed, or `Check::pending` for work the step itself will do.
 - **Rejections** point at a field or the whole step, with `:placeholders` filled from `Rejection::with` and an optional technical detail.
 
 Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
+
+## Fields
+
+Every field is a component with its label, help and error drawn the same way:
+
+| Builder | Draws |
+| --- | --- |
+| `Field::text`, `email`, `password`, `number`, `url` | A one-line input; passwords get a Show button |
+| `Field::textarea` | Several lines, `.rows(6)` tall |
+| `Field::select(name, label, options)` | A styled drop-down; `.placeholder("Choose one")` adds an empty first choice |
+| `Field::radio(name, label, options)` | Options shown side by side, each with an optional `.hint(value, "…")` |
+| `Field::checkbox` | One box to tick, read with `input.checked(name)` |
+| `Field::custom(name, label, "install.color")` | Your own view inside the shared label, help and error |
+
+Each field also takes `.value`, `.help`, `.placeholder`, `.optional`, `.autocomplete`, `.width`, `.class("is-accent")` for the wrapper, and `.attribute("maxlength", "60")` for the control, for anything else HTML allows, such as `pattern`, `min` or `data-*` (event handlers are refused).
+
+```rust
+Field::radio("plan", "Plan", [("free", "Free"), ("pro", "Pro")])
+    .value("free")
+    .hint("pro", "Everything, for teams."),
+Field::textarea("about", "About your team").rows(5).attribute("maxlength", "500").optional(),
+```
+
+To restyle them, change the field tokens on `.sk` from a stylesheet added with `Theme::stylesheet`:
+
+```css
+.sk {
+    --sk-field-height: 2.5rem;
+    --sk-field-padding: 0.75rem;
+    --sk-field-bg: #fafafa;
+    --sk-field-radius: 6px;
+    --sk-field-ring: rgb(124 58 237 / 0.2);
+    --sk-choice-bg-checked: #f5f3ff;
+    --sk-choice-mark-size: 16px;
+}
+```
+
+Every wrapper carries `sk-field is-<kind>` and `data-kind`, so `.sk-field.is-radio .sk-choices { grid-template-columns: 1fr; }` stacks one group's options, for example. To change a component's markup, copy its view from [`resources/views/fields`](resources/views/fields) to `resources/views/vendor/setupkit/fields/`. A custom field's view receives `field` and `id`, and can `{% include "setupkit::fields.attributes" %}` to carry the name, state and attributes every control has.
 
 ## Extending the wizard
 
@@ -204,6 +242,7 @@ Colors are written with `light-dark()`, so one value can serve both schemes: `--
 | `partials/language-menu.html` | The language menu |
 | `partials/check.html` | One requirement or pending migration |
 | `partials/field.html` | One form field with its label, help and error |
+| `fields/input.html`, `textarea.html`, `select.html`, `radio.html`, `checkbox.html` | Each kind of control |
 | `partials/footer.html` | The foot of the page: your version, lines and links, then the credit |
 | `partials/credit.html` | The "Powered by" line |
 | `welcome.html`, `step.html`, `done.html` | The setup token page, every step, the last page |
