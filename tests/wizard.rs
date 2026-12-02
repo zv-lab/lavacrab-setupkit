@@ -1,0 +1,231 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use laravel::foundation::ApplicationBuilder;
+use laravel::testing::prelude::*;
+use lavacrab_setupkit::{Context, Field, Input, Rejection, SetupKit, Step, async_trait};
+
+/// A step that stores a greeting in `.env`, so each test's progress stays in its own file.
+struct Greeting;
+
+#[async_trait]
+impl Step for Greeting {
+    fn key(&self) -> &'static str {
+        "greeting"
+    }
+
+    fn title(&self) -> &'static str {
+        "Greeting"
+    }
+
+    fn description(&self) -> &'static str {
+        "What the application says first."
+    }
+
+    async fn fields(&self, _context: &Context) -> laravel::Result<Vec<Field>> {
+        Ok(vec![Field::text("greeting", "Greeting")])
+    }
+
+    async fn is_complete(&self, context: &Context) -> laravel::Result<bool> {
+        Ok(context.env_file().get("GREETING").is_some())
+    }
+
+    async fn run(&self, context: &Context, input: &Input) -> Result<(), Rejection> {
+        let greeting = input.required("greeting")?;
+        if greeting.len() > 20 {
+            return Err(Rejection::field("greeting", "Keep it under :max characters.").with("max", 20));
+        }
+        context
+            .env_file()
+            .set(&[("GREETING", greeting)])
+            .map_err(|error| Rejection::message("The environment file can't be written.").detail(error.to_string()))
+    }
+}
+
+fn configure() -> ApplicationBuilder {
+    configure_with(SetupKit::new("Acme").step(Greeting).home("/home"))
+}
+
+/// A test application with `kit`, keeping the wizard's files in a directory of their own.
+fn configure_with(kit: SetupKit) -> ApplicationBuilder {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let directory = std::env::temp_dir().join(format!(
+        "setupkit-wizard-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join(".env"), "APP_NAME=Acme\n").unwrap();
+
+    let storage = directory.join("setupkit").to_string_lossy().into_owned();
+    let env_file = directory.join(".env").to_string_lossy().into_owned();
+
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(move |providers| {
+            providers.add(kit);
+        })
+        .with_routing(|routing, _| {
+            routing.routes(|route| {
+                route.get("/home", async || "Home");
+            });
+        })
+        .with_envs([
+            ("SETUPKIT_ENABLED", "true"),
+            ("SETUPKIT_STORAGE", storage.as_str()),
+            ("SETUPKIT_ENV_FILE", env_file.as_str()),
+        ])
+}
+
+fn create() -> Application {
+    configure().create()
+}
+
+async fn token() -> laravel::Result<String> {
+    Ok(laravel::resolve::<SetupKit>().await?.setup_token()?)
+}
+
+#[laravel::test(app = create)]
+async fn every_page_leads_to_the_setup_token_first(app: Application) {
+    app.get("/home").await.assert_redirect_to("/install");
+    app.get("/install")
+        .await
+        .assert_ok()
+        .assert_see("Set up Acme")
+        .assert_see("Step 1 of 3")
+        .assert_see("Verify token")
+        .assert_see("Powered by")
+        .assert_see("LavaCrab SetupKit");
+    app.get("/vendor/setupkit/setupkit.css").await.assert_ok();
+    app.get("/vendor/setupkit/setupkit.js").await.assert_ok();
+}
+
+#[laravel::test(app = create)]
+async fn the_token_is_verified_before_any_step_opens(app: Application) -> laravel::Result<()> {
+    app.post("/install")
+        .form([("token", "")])
+        .await
+        .assert_unprocessable()
+        .assert_see("Enter the setup token.");
+
+    app.post("/install")
+        .form([("token", "AAAAA-BBBBB-CCCCC-DDDDD")])
+        .await
+        .assert_unprocessable()
+        .assert_see("That setup token doesn't match.")
+        .assert_see("AAAAA-BBBBB-CCCCC-DDDDD");
+
+    app.get("/install/greeting").await.assert_redirect_to("/install");
+
+    let token = token().await?;
+    let verified = app
+        .post("/install")
+        .form([("token", token.to_lowercase().as_str())])
+        .await;
+    verified.assert_redirect_to("/install");
+
+    app.get("/install")
+        .with_cookies_from(&verified)
+        .await
+        .assert_ok()
+        .assert_see("Setup token verified")
+        .assert_see("Continue to Greeting")
+        .assert_dont_see("Verify token");
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_language_follows_the_visitor_from_page_to_page(app: Application) {
+    let switched = app
+        .get("/install/language/ID")
+        .header("referer", "http://localhost/install")
+        .await;
+    switched.assert_redirect_to("/install");
+
+    app.get("/install")
+        .with_cookies_from(&switched)
+        .await
+        .assert_see("Instal Acme")
+        .assert_see("Verifikasi token");
+
+    app.get("/install/language/id")
+        .header("referer", "https://elsewhere.test/phish")
+        .await
+        .assert_redirect_to("/install");
+}
+
+#[laravel::test(app = create)]
+async fn steps_run_in_order_and_setup_then_closes_for_good(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.get("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Step 3 of 3");
+
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "This greeting is far too long")])
+        .await
+        .assert_unprocessable()
+        .assert_see("Keep it under 20 characters.");
+
+    app.get("/install/finish")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_redirect_to("/install/greeting");
+
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "Hello")])
+        .await
+        .assert_redirect_to("/install/finish");
+
+    app.get("/install/finish")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Acme is ready");
+
+    app.get("/install").await.assert_redirect_to("/home");
+    app.get("/home").await.assert_ok().assert_see("Home");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_wizard_stays_off_in_tests_unless_enabled() {
+    let app = configure().with_envs([("SETUPKIT_ENABLED", "false")]).create();
+
+    app.get("/install").await.assert_not_found();
+    app.get("/home").await.assert_ok();
+}
+
+#[laravel::test]
+async fn the_language_menu_shows_a_flag_or_the_code_of_each_language() {
+    let app = configure_with(
+        SetupKit::new("Acme")
+            .locales([
+                ("en", "English"),
+                ("id", "Bahasa Indonesia"),
+                ("fr", "Français"),
+                ("ja", "日本語"),
+            ])
+            .flag("ja", "/images/flags/jp.svg")
+            .step(Greeting),
+    )
+    .create();
+
+    app.get("/install")
+        .await
+        .assert_see_html(r#"<img class="flag" src="/vendor/setupkit/flags/gb.svg""#)
+        .assert_see_html(r#"<img class="flag" src="/vendor/setupkit/flags/id.svg""#)
+        .assert_see_html(r#"<span class="flag is-code">FR</span>"#)
+        .assert_see_html(r#"<img class="flag" src="/images/flags/jp.svg""#)
+        .assert_see_html(r#"data-language="français fr""#)
+        .assert_see("Search languages");
+
+    app.get("/vendor/setupkit/flags/gb.svg").await.assert_ok();
+}

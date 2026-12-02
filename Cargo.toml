@@ -1,0 +1,28 @@
+[package]
+name = "lavacrab-setupkit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "LavaCrab SetupKit: a WordPress-style setup wizard for Laravel for Rust applications"
+license = "MIT"
+readme = "README.md"
+keywords = ["laravel", "installer", "setup", "wizard"]
+categories = ["web-programming"]
+include = ["src/**", "resources/**", "public/**", "lang/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+
+[features]
+# The database drivers the wizard may offer; enable the ones your application uses.
+postgres = ["laravel-rust/database-postgres"]
+mysql = ["laravel-rust/database-mysql"]
+sqlite = ["laravel-rust/database-sqlite"]
+
+[dependencies]
+async-trait = "0.1"
+laravel-rust = { version = "0.1", default-features = false, features = ["database", "minijinja"] }
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+
+[dev-dependencies]
+laravel-rust = { version = "0.1", default-features = false, features = ["database-sqlite", "minijinja"] }

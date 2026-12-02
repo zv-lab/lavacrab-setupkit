@@ -1,0 +1,116 @@
+# LavaCrab SetupKit
+
+A WordPress-style setup wizard for [Laravel for Rust](https://github.com/laravel/rust-framework) applications.
+
+On a fresh copy of your application, every page leads to `/install`. There, the person setting it up:
+
+1. verifies the **setup token** the server printed to its log, so nobody else can take over a fresh install,
+2. passes the **requirements** checks: a writable `.env` and storage, and an `APP_KEY`, generated when missing,
+3. enters **database** credentials, which are tested, written to `.env` and used right away without a restart,
+4. creates the **tables** by running the application's migrations,
+5. completes the application's **own steps**, such as naming the site or creating the first account.
+
+When every step is complete, SetupKit writes `storage/setupkit/installed.json`, forgets the token, and closes `/install` for good.
+
+The wizard is server-rendered with MiniJinja and ships its own stylesheet and a few lines of optional JavaScript, so it works before any frontend build or database exists. It speaks English and Indonesian.
+
+## Installation
+
+```toml
+[dependencies]
+lavacrab-setupkit = { version = "0.1", features = ["postgres"] }
+```
+
+Enable the features for the databases the wizard may offer: `postgres`, `mysql` or `sqlite`. They turn on the matching `laravel-rust` database drivers.
+
+Register SetupKit as a service provider:
+
+```rust
+use lavacrab_setupkit::{Driver, SetupKit};
+
+Application::configure().with_providers(|providers| {
+    providers.add(
+        SetupKit::new("Acme")
+            .logo(include_str!("../resources/logo.svg"))
+            .accent("#2f5ff0")
+            .database([Driver::Postgres])
+            .step(CreateAccount)
+            .translations("id", include_str!("../lang/id.json"))
+            .home("/login"),
+    );
+})
+```
+
+Start the server and open the address it logs together with the setup token. `./your-app setupkit:token` prints the token again.
+
+## Steps
+
+A step looks at the world to decide whether it's complete, so the wizard always resumes at the first open step, and an application that was set up by hand only asks for what's missing.
+
+```rust
+use lavacrab_setupkit::{Context, Field, Input, Rejection, Step, Width, async_trait};
+
+pub struct CreateAccount;
+
+#[async_trait]
+impl Step for CreateAccount {
+    fn key(&self) -> &'static str { "account" }
+    fn title(&self) -> &'static str { "Your account" }
+    fn description(&self) -> &'static str { "You'll sign in with this account." }
+    fn action(&self) -> &'static str { "Create account" }
+
+    async fn fields(&self, _context: &Context) -> laravel::Result<Vec<Field>> {
+        Ok(vec![
+            Field::email("email", "Email"),
+            Field::password("password", "Password").width(Width::Half),
+            Field::password("password_confirmation", "Confirm password").width(Width::Half),
+        ])
+    }
+
+    async fn is_complete(&self, _context: &Context) -> laravel::Result<bool> {
+        Ok(User::query().exists().await?)
+    }
+
+    async fn run(&self, _context: &Context, input: &Input) -> Result<(), Rejection> {
+        let email = input.required("email")?;
+        // Create the user...
+        Ok(())
+    }
+}
+```
+
+- **Fields** are text, email, password, number or select. `Width::Wide`, `Half` and `Narrow` let short fields share a row.
+- **Checks** show facts above the form: passed, failed, or `Check::pending` for work the step itself will do.
+- **Rejections** point at a field or the whole step, with `:placeholders` filled from `Rejection::with` and an optional technical detail.
+
+Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
+
+## Configuration
+
+| Variable | Default | |
+| --- | --- | --- |
+| `SETUPKIT_ENABLED` | `true`, or `false` in the `testing` environment | Turns the wizard on or off |
+| `SETUPKIT_STORAGE` | `storage/setupkit` | Where the token and the installed marker live |
+| `SETUPKIT_ENV_FILE` | `.env` | The environment file the wizard edits |
+
+## Security
+
+- The wizard runs outside the `web` middleware group, because sessions may live in a database that isn't there yet. The setup token, a `SameSite=Strict` cookie and a same-origin check protect its forms instead.
+- The token is compared in constant time. On Unix, it's written owner-only with a `.gitignore` beside it.
+- Passwords are never sent back to the browser.
+
+## Good to know
+
+- When `DATABASE_URL` comes from the server's environment rather than `.env`, the database step only checks that the database answers.
+- If SetupKit creates `.env` from `.env.example` at startup, restart the server once so settings such as its port and `APP_URL` apply.
+- Queue workers and other processes that started before setup keep their old database settings until they restart.
+
+## Testing
+
+```sh
+cargo test
+```
+
+## License
+
+LavaCrab SetupKit is open-source software licensed under the [MIT license](LICENSE.md).

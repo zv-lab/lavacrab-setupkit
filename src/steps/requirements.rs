@@ -1,0 +1,69 @@
+use std::fs;
+
+use crate::{Check, CheckState, Context, Input, Rejection, Step};
+
+/// What the server needs before setup can write anything.
+pub(crate) struct Requirements;
+
+impl Requirements {
+    fn checks_for(context: &Context) -> Vec<Check> {
+        let runtime = context.installer.inner.runtime();
+        let env_file = &runtime.env_file;
+
+        let storage_writable = fs::create_dir_all(&runtime.storage).is_ok() && {
+            let probe = runtime.storage.join(".write-test");
+            let written = fs::write(&probe, b"ok").is_ok();
+            let _ = fs::remove_file(&probe);
+            written
+        };
+        let key = laravel::config().app.key.as_deref().is_some_and(|key| !key.is_empty());
+
+        vec![
+            Check::new("The environment file can be written", env_file.is_writable())
+                .detail(env_file.path().display().to_string()),
+            Check::new("The storage directory can be written", storage_writable)
+                .detail(runtime.storage.display().to_string()),
+            Check::new("An encryption key is set", key).detail(if runtime.generated_key {
+                context.translate("Generated for you and saved as APP_KEY.")
+            } else {
+                "APP_KEY".to_owned()
+            }),
+        ]
+    }
+}
+
+#[async_trait::async_trait]
+impl Step for Requirements {
+    fn key(&self) -> &'static str {
+        "requirements"
+    }
+
+    fn title(&self) -> &'static str {
+        "Requirements"
+    }
+
+    fn description(&self) -> &'static str {
+        "A quick look at the server before anything is written."
+    }
+
+    async fn checks(&self, context: &Context) -> laravel::Result<Vec<Check>> {
+        Ok(Self::checks_for(context))
+    }
+
+    async fn is_complete(&self, context: &Context) -> laravel::Result<bool> {
+        Ok(Self::checks_for(context)
+            .iter()
+            .all(|check| check.state == CheckState::Passed))
+    }
+
+    async fn run(&self, context: &Context, _input: &Input) -> Result<(), Rejection> {
+        if Self::checks_for(context)
+            .iter()
+            .all(|check| check.state == CheckState::Passed)
+        {
+            Ok(())
+        } else {
+            Err(Rejection::message("Fix the failing requirements, then check again."))
+        }
+    }
+}
