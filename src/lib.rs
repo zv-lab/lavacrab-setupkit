@@ -21,6 +21,7 @@
 
 mod console;
 mod env_file;
+mod extend;
 mod gate;
 mod http;
 mod i18n;
@@ -44,6 +45,7 @@ use laravel::foundation::ServiceProvider;
 
 pub use async_trait::async_trait;
 pub use env_file::EnvFile;
+pub use extend::{Extension, Labels, RequireHttps, Requirement};
 pub use step::{Check, CheckState, Context, Field, FieldKind, Input, Rejection, Step, Width};
 pub use steps::database::Driver;
 pub use theme::{Rail, Scheme, Theme, Toasts};
@@ -55,6 +57,7 @@ pub(crate) struct FooterItem {
     pub(crate) url: Option<String>,
 }
 
+use crate::extend::Placement;
 use crate::i18n::Translations;
 
 /// Runs the application's migrations against a database, given the variables that select it.
@@ -76,6 +79,9 @@ pub(crate) struct Inner {
     pub(crate) footer: Vec<FooterItem>,
     pub(crate) drivers: Vec<Driver>,
     pub(crate) app_steps: Vec<Arc<dyn Step>>,
+    placed: Vec<(Placement, Arc<dyn Step>)>,
+    labels: HashMap<&'static str, Labels>,
+    pub(crate) requirements: Vec<Arc<dyn Requirement>>,
     pub(crate) translations: Translations,
     pub(crate) locales: Vec<(String, String)>,
     /// Flag images by locale code, as URLs.
@@ -115,6 +121,9 @@ impl SetupKit {
                 footer: Vec::new(),
                 drivers: Vec::new(),
                 app_steps: Vec::new(),
+                placed: Vec::new(),
+                labels: HashMap::new(),
+                requirements: Vec::new(),
                 translations: Translations::bundled(),
                 locales: vec![
                     ("en".into(), "English".into()),
@@ -198,6 +207,35 @@ impl SetupKit {
     /// Adds one of the application's steps, after the built-in ones.
     pub fn step(self, step: impl Step) -> Self {
         self.configure(|inner| inner.app_steps.push(Arc::new(step)))
+    }
+
+    /// Adds a step just before the step at `key`, such as `"database"`. The built-in keys are
+    /// `requirements`, `database` and `migrations`.
+    pub fn step_before(self, key: &'static str, step: impl Step) -> Self {
+        self.configure(|inner| inner.placed.push((Placement::Before(key), Arc::new(step))))
+    }
+
+    /// Adds a step just after the step at `key`, such as `"migrations"`.
+    pub fn step_after(self, key: &'static str, step: impl Step) -> Self {
+        self.configure(|inner| inner.placed.push((Placement::After(key), Arc::new(step))))
+    }
+
+    /// Rewords the step at `key`, built-in or not, as in
+    /// `.relabel("database", Labels::new().title("Storage"))`.
+    pub fn relabel(self, key: &'static str, labels: Labels) -> Self {
+        self.configure(|inner| {
+            inner.labels.insert(key, labels);
+        })
+    }
+
+    /// Adds a check to the requirements step, such as [`RequireHttps`].
+    pub fn requirement(self, requirement: impl Requirement) -> Self {
+        self.configure(|inner| inner.requirements.push(Arc::new(requirement)))
+    }
+
+    /// Applies an [`Extension`], a bundle of the changes above.
+    pub fn extend(self, extension: impl Extension) -> Self {
+        extension.extend(self)
     }
 
     /// Adds a catalog of `{"English": "Translation"}` pairs for `locale`, such as the
@@ -306,8 +344,12 @@ impl Inner {
         Ok(())
     }
 
-    /// The built-in steps the installer was configured with, then the application's.
+    /// Every step in order: the built-in ones, the application's, and those placed among them.
     pub(crate) fn steps(&self) -> Vec<Arc<dyn Step>> {
+        self.arrange_steps().unwrap_or_else(|problem| panic!("{problem}"))
+    }
+
+    fn arrange_steps(&self) -> Result<Vec<Arc<dyn Step>>, String> {
         let mut steps: Vec<Arc<dyn Step>> = vec![Arc::new(steps::requirements::Requirements)];
         if !self.drivers.is_empty() {
             steps.push(Arc::new(steps::database::Database));
@@ -315,7 +357,7 @@ impl Inner {
         }
         steps.extend(self.app_steps.iter().cloned());
 
-        steps
+        extend::arrange(steps, &self.placed, &self.labels)
     }
 }
 
@@ -384,6 +426,11 @@ impl ServiceProvider for SetupKit {
     fn register(&self, app: &mut Registrar) {
         if !self.inner.runtime().enabled {
             return;
+        }
+
+        // A step placed beside a missing key is a mistake to catch at startup, not on a page.
+        if let Err(problem) = self.inner.arrange_steps() {
+            panic!("{problem}");
         }
 
         app.instance(self.clone());

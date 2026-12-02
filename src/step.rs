@@ -55,6 +55,8 @@ pub struct Context {
     pub(crate) locale: String,
     /// The names of the application's migrations.
     pub(crate) migrations: Vec<&'static str>,
+    pub(crate) secure: bool,
+    pub(crate) host: String,
 }
 
 impl Context {
@@ -78,6 +80,53 @@ impl Context {
             .inner
             .translations
             .translate(&self.locale, text, &BTreeMap::new())
+    }
+
+    /// Whether the visitor reached the wizard over HTTPS.
+    pub fn is_secure(&self) -> bool {
+        self.secure
+    }
+
+    /// The host the visitor reached the wizard at, such as `example.com:8080`.
+    pub fn host(&self) -> &str {
+        &self.host
+    }
+
+    /// Whether the visitor is setting up on this computer, through `localhost` or a loopback
+    /// address.
+    pub fn is_local(&self) -> bool {
+        let name = match self.host.rsplit_once(':') {
+            Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) && !name.ends_with(':') => name,
+            _ => self.host.as_str(),
+        };
+        let name = name.trim_start_matches('[').trim_end_matches(']');
+
+        name.eq_ignore_ascii_case("localhost")
+            || name.to_ascii_lowercase().ends_with(".localhost")
+            || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    }
+
+    /// Records that the visitor made a choice that leaves nothing else behind, such as turning
+    /// down demo data, so a step can count as complete. `name` is letters, digits, `-` and `_`.
+    pub fn remember(&self, name: &str) -> std::io::Result<()> {
+        let path = self.choice_path(name);
+        if let Some(directory) = path.parent() {
+            std::fs::create_dir_all(directory)?;
+        }
+        std::fs::write(path, b"")
+    }
+
+    /// Whether [`remember`](Self::remember) recorded `name`.
+    pub fn remembers(&self, name: &str) -> bool {
+        self.choice_path(name).exists()
+    }
+
+    fn choice_path(&self, name: &str) -> std::path::PathBuf {
+        assert!(
+            !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+            "a remembered choice is named with letters, digits, `-` and `_`, not `{name}`"
+        );
+        self.installer.inner.runtime().storage.join("choices").join(name)
     }
 }
 
@@ -117,6 +166,8 @@ pub enum FieldKind {
     Password,
     Number,
     Select,
+    /// A box to tick, such as opting into demo data. Its value is `1` when ticked.
+    Checkbox,
 }
 
 impl Field {
@@ -149,6 +200,17 @@ impl Field {
 
     pub fn number(name: &'static str, label: &'static str) -> Self {
         Self::new(FieldKind::Number, name, label)
+    }
+
+    /// A box to tick, unticked unless [`checked`](Self::checked). Read it with
+    /// [`Input::checked`].
+    pub fn checkbox(name: &'static str, label: &'static str) -> Self {
+        Self::new(FieldKind::Checkbox, name, label).optional()
+    }
+
+    /// Ticks a checkbox from the start.
+    pub fn checked(self, checked: bool) -> Self {
+        self.value(if checked { "1" } else { "" })
     }
 
     /// A choice between `(value, label)` options; labels are translated.
@@ -254,6 +316,11 @@ impl Input {
     /// A field's value, or an empty string when the field was left out.
     pub fn get(&self, name: &str) -> &str {
         self.values.get(name).map_or("", String::as_str)
+    }
+
+    /// Whether a checkbox was ticked.
+    pub fn checked(&self, name: &str) -> bool {
+        !matches!(self.get(name), "" | "0")
     }
 
     /// A field's value, rejecting the step when it's empty.

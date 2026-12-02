@@ -151,6 +151,8 @@ fn context(kit: &SetupKit, request: &Request, migrations: &MigrationSet) -> Cont
         installer: kit.clone(),
         locale: locale_of(kit, request),
         migrations: migrations.by_name().into_keys().collect(),
+        secure: request.is_secure(),
+        host: request.host(),
     }
 }
 

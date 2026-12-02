@@ -930,6 +930,64 @@
     font-weight: 500;
 }
 
+/* A box to tick, drawn as one clickable row so its explanation reads as part of the choice. */
+.sk-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--sk-field-line);
+    border-radius: var(--sk-radius-small);
+    background: var(--sk-surface);
+    cursor: pointer;
+    transition:
+        border-color 120ms,
+        background-color 120ms;
+}
+
+.sk-checkbox:hover {
+    border-color: var(--sk-field-line-hover);
+}
+
+.sk-checkbox:has(:checked) {
+    border-color: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-field-line));
+    background: color-mix(in oklab, var(--sk-accent) 5%, var(--sk-surface));
+}
+
+.sk-checkbox:has(:focus-visible) {
+    border-color: var(--sk-accent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 18%, transparent);
+}
+
+.has-error .sk-checkbox {
+    border-color: var(--sk-danger);
+}
+
+.sk-checkbox-box {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--sk-accent);
+    cursor: pointer;
+}
+
+.sk-checkbox-box:focus-visible {
+    outline: none;
+}
+
+.sk-checkbox-text {
+    display: grid;
+    gap: 0.125rem;
+}
+
+.sk-checkbox-label {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--sk-ink);
+}
+
 .sk-actions {
     display: flex;
     flex-wrap: wrap;

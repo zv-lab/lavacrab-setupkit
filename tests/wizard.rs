@@ -2,7 +2,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use lavacrab_setupkit::{Context, Field, Input, Rail, Rejection, Scheme, SetupKit, Step, Theme, Toasts, async_trait};
+use lavacrab_setupkit::{
+    Context, Extension, Field, Input, Labels, Rail, Rejection, RequireHttps, Scheme, SetupKit, Step, Theme, Toasts,
+    async_trait,
+};
 
 /// A step that stores a greeting in `.env`, so each test's progress stays in its own file.
 struct Greeting;
@@ -38,6 +41,57 @@ impl Step for Greeting {
             .env_file()
             .set(&[("GREETING", greeting)])
             .map_err(|error| Rejection::message("The environment file can't be written.").detail(error.to_string()))
+    }
+}
+
+/// An optional step: ticking the box stores demo data, leaving it records the choice instead.
+struct DemoData;
+
+#[async_trait]
+impl Step for DemoData {
+    fn key(&self) -> &'static str {
+        "demo"
+    }
+
+    fn title(&self) -> &'static str {
+        "Demo data"
+    }
+
+    fn description(&self) -> &'static str {
+        "Start with examples to look around."
+    }
+
+    async fn fields(&self, _context: &Context) -> laravel::Result<Vec<Field>> {
+        Ok(vec![
+            Field::checkbox("demo", "Add demo data").help("Three sample greetings."),
+        ])
+    }
+
+    async fn is_complete(&self, context: &Context) -> laravel::Result<bool> {
+        Ok(context.env_file().get("DEMO").is_some() || context.remembers("demo"))
+    }
+
+    async fn run(&self, context: &Context, input: &Input) -> Result<(), Rejection> {
+        let saved = if input.checked("demo") {
+            context.env_file().set(&[("DEMO", "1")])
+        } else {
+            context.remember("demo")
+        };
+        saved.map_err(|error| Rejection::message("Something went wrong.").detail(error.to_string()))
+    }
+}
+
+/// Bundles the demo step with new wording for the requirements step.
+struct Demo;
+
+impl Extension for Demo {
+    fn extend(self, kit: SetupKit) -> SetupKit {
+        kit.step_before("greeting", DemoData).relabel(
+            "requirements",
+            Labels::new()
+                .title("Server check")
+                .description("Making sure the server is ready."),
+        )
     }
 }
 
@@ -331,4 +385,102 @@ async fn toasts_can_be_turned_off() {
         .await
         .assert_ok()
         .assert_dont_see_html(r#"id="sk-toasts""#);
+}
+
+fn create_extended() -> Application {
+    configure_with(SetupKit::new("Acme").step(Greeting).extend(Demo)).create()
+}
+
+fn create_with_https() -> Application {
+    configure_with(SetupKit::new("Acme").step(Greeting).extend(RequireHttps)).create()
+}
+
+#[laravel::test(app = create_extended)]
+async fn extensions_place_steps_among_the_others_and_reword_them(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.get("/install/requirements")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Server check")
+        .assert_see("Making sure the server is ready.")
+        .assert_dont_see("Requirements")
+        .assert_see_in_order(&["Server check", "Demo data", "Greeting"]);
+
+    app.get("/install/demo")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Step 3 of 4")
+        .assert_see_html(r#"type="checkbox" value="1""#)
+        .assert_see("Three sample greetings.");
+
+    app.get("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_redirect_to("/install/demo");
+
+    Ok(())
+}
+
+#[laravel::test(app = create_extended)]
+async fn a_step_remembers_a_choice_that_leaves_nothing_behind(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.post("/install/demo")
+        .cookie("setupkit_token", &token)
+        .form([("demo", "")])
+        .await
+        .assert_redirect_to("/install/greeting");
+
+    app.get("/install/demo")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Keep it as it is");
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "beside `database`")]
+fn a_step_cannot_be_placed_beside_a_missing_one() {
+    let _ = configure_with(SetupKit::new("Acme").step_after("database", Greeting)).create();
+}
+
+#[laravel::test(app = create_with_https)]
+async fn https_can_be_required_except_on_this_computer(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.get("/install/requirements")
+        .cookie("setupkit_token", &token)
+        .header("host", "acme.example")
+        .await
+        .assert_ok()
+        .assert_see("The wizard is served over HTTPS")
+        .assert_see("Open https://acme.example/install instead");
+
+    app.post("/install/requirements")
+        .cookie("setupkit_token", &token)
+        .header("host", "acme.example")
+        .header("origin", "http://acme.example")
+        .await
+        .assert_unprocessable()
+        .assert_see("Fix the failing requirements, then check again.");
+
+    app.get("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .header("host", "acme.example")
+        .await
+        .assert_redirect_to("/install/requirements");
+
+    app.get("/install/requirements")
+        .cookie("setupkit_token", &token)
+        .header("host", "localhost:8000")
+        .await
+        .assert_ok()
+        .assert_see("Not needed while setting up on this computer.");
+
+    Ok(())
 }

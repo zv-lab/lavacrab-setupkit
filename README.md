@@ -88,6 +88,51 @@ impl Step for CreateAccount {
 
 Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
 
+## Extending the wizard
+
+Every application needs something a little different. Besides adding steps with `step`, the builder can place steps among the built-in ones, reword any step, and add requirements:
+
+```rust
+use lavacrab_setupkit::{Labels, RequireHttps};
+
+SetupKit::new("Acme")
+    .database([Driver::Postgres])
+    .step(CreateAccount)
+    .step_before("database", License)          // or step_after("migrations", …)
+    .relabel(
+        "database",
+        Labels::new()
+            .title("Storage")
+            .description("Acme keeps everything in PostgreSQL.")
+            .action("Connect")
+            .done("Storage connected"),
+    )
+    .requirement(DiskSpace)                    // checked on the requirements step
+    .extend(RequireHttps)
+```
+
+The built-in steps are keyed `requirements`, `database` and `migrations`. A step placed beside a key that doesn't exist, or two steps with one key, stop the application at startup with a message saying which.
+
+**Requirements** implement `Requirement`, returning a `Check` that passes or fails; the requirements step lists them under the built-in checks and won't go on until all pass. `Context` tells them about the visit: `is_secure()`, `host()` and `is_local()`.
+
+**`RequireHttps`** is one, included: passwords typed into the database and account steps must not cross the network in the clear, so the wizard waits until it is opened over HTTPS. Setting up through `localhost` is allowed as is. Behind a load balancer that ends TLS, trust it as a proxy so the application sees the original scheme.
+
+**Extensions** bundle these changes so they can be shared between applications or crates. An extension is any type with `Extension::extend`, which receives the builder and returns it:
+
+```rust
+use lavacrab_setupkit::{Extension, SetupKit};
+
+struct DemoData;
+
+impl Extension for DemoData {
+    fn extend(self, kit: SetupKit) -> SetupKit {
+        kit.step_after("account", ImportDemo)
+    }
+}
+```
+
+**Optional steps.** `Field::checkbox("demo", "Add the demo projects").checked(true)` draws a box to tick, and `input.checked("demo")` reads it. A step counts as complete when `is_complete` says so; for a choice that leaves nothing in the database, such as declining demo data, call `context.remember("demo")` in `run` and check `context.remembers("demo")` in `is_complete`. The choice is kept in the installer's storage directory.
+
 ## Toasts
 
 Each step reports how it went in a toast, drawn with [Ding](https://github.com/YusufCeng1z/ding). While a form is sent, a loading toast appears at once; the next page replaces the current one in place, and the same toast morphs into "Connected to the database", "Tables created" or what went wrong. Without JavaScript, forms post the ordinary way and the pages still say everything the toasts do.

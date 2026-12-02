@@ -78,5 +78,9 @@
     "Username": "Username",
     "Verify token": "Verifikasi token",
     "Working…": "Sedang diproses…",
-    "optional": "opsional"
+    "optional": "opsional",
+    "The wizard is served over HTTPS": "Wizard dibuka lewat HTTPS",
+    "Not needed while setting up on this computer.": "Tidak diperlukan saat memasang di komputer ini.",
+    "Open https://:host/install instead, so passwords don't cross the network in the clear.": "Buka https://:host/install, agar kata sandi tidak melintasi jaringan tanpa enkripsi.",
+    "A requirement couldn't be checked": "Sebuah persyaratan tidak dapat diperiksa"
 }

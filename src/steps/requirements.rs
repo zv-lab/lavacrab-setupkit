@@ -6,7 +6,20 @@ use crate::{Check, CheckState, Context, Input, Rejection, Step};
 pub(crate) struct Requirements;
 
 impl Requirements {
-    fn checks_for(context: &Context) -> Vec<Check> {
+    /// The built-in checks, then the application's own.
+    async fn checks_for(context: &Context) -> Vec<Check> {
+        let mut checks = Self::built_in(context);
+        for requirement in &context.installer.inner.requirements {
+            checks.push(match requirement.check(context).await {
+                Ok(check) => check,
+                Err(error) => Check::new("A requirement couldn't be checked", false).detail(error.to_string()),
+            });
+        }
+
+        checks
+    }
+
+    fn built_in(context: &Context) -> Vec<Check> {
         let runtime = context.installer.inner.runtime();
         let env_file = &runtime.env_file;
 
@@ -45,17 +58,19 @@ impl Step for Requirements {
     }
 
     async fn checks(&self, context: &Context) -> laravel::Result<Vec<Check>> {
-        Ok(Self::checks_for(context))
+        Ok(Self::checks_for(context).await)
     }
 
     async fn is_complete(&self, context: &Context) -> laravel::Result<bool> {
         Ok(Self::checks_for(context)
+            .await
             .iter()
             .all(|check| check.state == CheckState::Passed))
     }
 
     async fn run(&self, context: &Context, _input: &Input) -> Result<(), Rejection> {
         if Self::checks_for(context)
+            .await
             .iter()
             .all(|check| check.state == CheckState::Passed)
         {

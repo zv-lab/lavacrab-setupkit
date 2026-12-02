@@ -1,3 +1,20 @@
+{% if field.kind == "checkbox" %}
+<div class="sk-field is-{{ field.width }} is-checkbox{% if field.error %} has-error{% endif %}" data-field="{{ field.name }}">
+    <label class="sk-checkbox" for="field-{{ field.name }}">
+        <input class="sk-checkbox-box" id="field-{{ field.name }}" name="{{ field.name }}" type="checkbox" value="1"
+               {% if field.value and field.value != "0" %}checked{% endif %}
+               {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% elif field.help %}aria-describedby="help-{{ field.name }}"{% endif %}>
+        <span class="sk-checkbox-text">
+            <span class="sk-checkbox-label">{{ field.label }}</span>
+            {% if field.error %}
+                <span class="sk-field-error" id="error-{{ field.name }}">{{ field.error }}</span>
+            {% elif field.help %}
+                <span class="sk-help" id="help-{{ field.name }}">{{ field.help }}</span>
+            {% endif %}
+        </span>
+    </label>
+</div>
+{% else %}
 <div class="sk-field is-{{ field.width }}{% if field.error %} has-error{% endif %}" data-field="{{ field.name }}">
     <label class="sk-label" for="field-{{ field.name }}">
         {{ field.label }}
@@ -34,3 +51,4 @@
         <p class="sk-help" id="help-{{ field.name }}">{{ field.help }}</p>
     {% endif %}
 </div>
+{% endif %}
