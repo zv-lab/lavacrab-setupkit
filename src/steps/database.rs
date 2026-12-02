@@ -195,7 +195,7 @@ impl Step for Database {
     }
 
     fn description(&self) -> &'static str {
-        "Where the application keeps its data. The database must already exist; its tables are created next."
+        "Point the application at an empty database you have already created. The next step adds its tables."
     }
 
     fn action(&self) -> &'static str {

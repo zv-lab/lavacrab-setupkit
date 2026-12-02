@@ -38,6 +38,7 @@
     "Nothing is shared outside this server during setup.": "Selama instalasi, tidak ada data yang dikirim ke luar server ini.",
     "Open :name": "Buka :name",
     "Password": "Password",
+    "Point the application at an empty database you have already created. The next step adds its tables.": "Arahkan aplikasi ke database kosong yang sudah Anda buat. Tabelnya ditambahkan di langkah berikutnya.",
     "Port": "Port",
     "Powered by": "Dibuat dengan",
     "Ready": "Selesai",
@@ -69,7 +70,6 @@
     "This field is required.": "Kolom ini wajib diisi.",
     "Username": "Username",
     "Verify token": "Verifikasi token",
-    "Where the application keeps its data. The database must already exist; its tables are created next.": "Tempat aplikasi menyimpan datanya. Database harus sudah dibuat; tabelnya dibuat di langkah berikutnya.",
     "Working…": "Sedang diproses…",
     "optional": "opsional"
 }

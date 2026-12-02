@@ -246,6 +246,7 @@
     margin: auto 0 0;
     font-size: 13px;
     line-height: 1.5;
+    text-wrap: pretty;
     color: color-mix(in oklab, var(--sk-rail-ink) 76%, var(--sk-rail-bg));
 }
 
@@ -288,34 +289,84 @@
     flex: 1;
     width: 100%;
     max-width: var(--sk-content-width);
-    padding: 2.25rem var(--sk-gutter) 3rem;
+    padding: 2.25rem var(--sk-gutter) 2.5rem;
 }
 
-.sk-credit {
+/*
+ * The foot of the page: the application's own lines on the left, SetupKit's credit on the right.
+ * Its last line sits level with the rail's note, so the frame ends on one edge.
+ */
+.sk-footer {
     display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 1rem var(--sk-gutter);
-    border-top: 1px solid var(--sk-line);
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    padding: 0 var(--sk-gutter) 2rem;
     font-size: 12px;
+    line-height: 19.5px;
     color: var(--sk-muted);
 }
 
-.sk-credit a,
-.sk-credit strong {
-    color: var(--sk-ink);
-    font-weight: 600;
-    text-decoration: none;
+.sk-footer-app,
+.sk-credit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    margin: 0;
 }
 
-.sk-credit a:hover {
-    color: var(--sk-accent);
+.sk-footer-app {
+    gap: 0 0.75rem;
+}
+
+.sk-credit {
+    gap: 0.3125rem;
+    margin-left: auto;
+}
+
+.sk-footer-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3125rem;
+}
+
+.sk-footer-item + .sk-footer-item::before {
+    content: '';
+    align-self: center;
+    width: 1px;
+    height: 0.75em;
+    margin-right: 0.4375rem;
+    background: var(--sk-line);
+}
+
+.sk-footer-version {
+    color: var(--sk-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.sk-footer a,
+.sk-credit strong {
+    color: inherit;
+    font-weight: 500;
+}
+
+.sk-footer a {
+    text-decoration: underline;
+    text-decoration-color: var(--sk-line);
+    text-underline-offset: 3px;
+    transition:
+        color 120ms,
+        text-decoration-color 120ms;
+}
+
+.sk-footer a:hover {
+    color: var(--sk-ink);
+    text-decoration-color: currentColor;
 }
 
 .sk-credit-version {
-    padding: 0.0625rem 0.375rem;
-    border-radius: 999px;
-    background: var(--sk-sunken);
+    color: var(--sk-faint);
     font-variant-numeric: tabular-nums;
 }
 
@@ -330,10 +381,10 @@
 
 .sk-lead {
     margin: 0 0 2rem;
-    max-width: 36rem;
-    color: var(--sk-muted);
-    font-size: 17px;
-    line-height: 1.55;
+    max-width: 34rem;
+    color: color-mix(in oklab, var(--sk-ink) 62%, var(--sk-muted));
+    font-size: 16px;
+    line-height: 1.65;
     text-wrap: pretty;
 }
 

@@ -36,6 +36,9 @@ Application::configure().with_providers(|providers| {
             .database([Driver::Postgres])
             .step(CreateAccount)
             .translations("id", include_str!("../lang/id.json"))
+            .version(env!("CARGO_PKG_VERSION"))
+            .footer("© :year Acme Inc.")
+            .footer_link("Documentation", "https://docs.acme.test")
             .home("/login"),
     );
 })
@@ -84,6 +87,10 @@ impl Step for CreateAccount {
 - **Rejections** point at a field or the whole step, with `:placeholders` filled from `Rejection::with` and an optional technical detail.
 
 Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
+
+## Footer
+
+The foot of every page carries your application's own lines on the left and SetupKit's credit on the right. `version` shows your version beside the application's name, `footer` adds a line such as a copyright notice, and `footer_link` adds a link such as your documentation or support. Write them in English: they are translated with your `translations` like everything else, and `:year` becomes the current year. Links open in a new tab unless they are a path on your own site.
 
 ## Theming
 
@@ -138,6 +145,7 @@ Colors are written with `light-dark()`, so one value can serve both schemes: `--
 | `partials/language-menu.html` | The language menu |
 | `partials/check.html` | One requirement or pending migration |
 | `partials/field.html` | One form field with its label, help and error |
+| `partials/footer.html` | The foot of the page: your version, lines and links, then the credit |
 | `partials/credit.html` | The "Powered by" line |
 | `welcome.html`, `step.html`, `done.html` | The setup token page, every step, the last page |
 

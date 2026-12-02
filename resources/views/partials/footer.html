@@ -1,0 +1,16 @@
+<footer class="sk-footer">
+    {% if app.version or app.items %}
+        <p class="sk-footer-app">
+            {% if app.version %}
+                <span class="sk-footer-item">{{ name }} <span class="sk-footer-version">{{ app.version }}</span></span>
+            {% endif %}
+            {% for item in app.items %}
+                <span class="sk-footer-item">
+                    {%- if item.url %}<a href="{{ item.url }}"{% if item.url is not startingwith("/") %} target="_blank" rel="noopener"{% endif %}>{{ item.text|t(locale, year=year) }}</a>
+                    {%- else %}{{ item.text|t(locale, year=year) }}{% endif -%}
+                </span>
+            {% endfor %}
+        </p>
+    {% endif %}
+    {% include "setupkit::partials.credit" %}
+</footer>

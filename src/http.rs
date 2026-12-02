@@ -11,7 +11,7 @@ use laravel::view::minijinja::value::Kwargs;
 use serde::Serialize;
 
 use crate::step::{CheckState, Context, FieldKind, Input, Rejection, Step, Width};
-use crate::{Rail, Scheme, SetupKit, gate};
+use crate::{FooterItem, Rail, Scheme, SetupKit, gate};
 
 const TOKEN_COOKIE: &str = "setupkit_token";
 const LOCALE_COOKIE: &str = "setupkit_locale";
@@ -185,7 +185,16 @@ struct Layout {
     language: String,
     languages: Vec<Language>,
     progress: Vec<Progress>,
+    app: AppFooter,
+    year: i16,
     credit: Credit,
+}
+
+/// What the application shows of its own at the foot of every page.
+#[derive(Serialize)]
+struct AppFooter {
+    version: Option<String>,
+    items: Vec<FooterItem>,
 }
 
 #[derive(Serialize)]
@@ -281,6 +290,11 @@ fn layout(context: &Context, steps: &[Arc<dyn Step>], position: Position) -> Lay
             })
             .collect(),
         progress,
+        app: AppFooter {
+            version: inner.version.clone(),
+            items: inner.footer.clone(),
+        },
+        year: laravel::now().year(),
         credit: Credit {
             name: "LavaCrab SetupKit",
             version: env!("CARGO_PKG_VERSION"),

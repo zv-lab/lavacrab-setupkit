@@ -48,6 +48,13 @@ pub use step::{Check, CheckState, Context, Field, FieldKind, Input, Rejection, S
 pub use steps::database::Driver;
 pub use theme::{Rail, Scheme, Theme};
 
+/// A line or link the application adds to the foot of every page.
+#[derive(Debug, Clone, serde::Serialize)]
+pub(crate) struct FooterItem {
+    pub(crate) text: String,
+    pub(crate) url: Option<String>,
+}
+
 use crate::i18n::Translations;
 
 /// Runs the application's migrations against a database, given the variables that select it.
@@ -65,6 +72,8 @@ pub(crate) struct Inner {
     pub(crate) theme: Theme,
     pub(crate) logo: Option<&'static str>,
     pub(crate) home: String,
+    pub(crate) version: Option<String>,
+    pub(crate) footer: Vec<FooterItem>,
     pub(crate) drivers: Vec<Driver>,
     pub(crate) app_steps: Vec<Arc<dyn Step>>,
     pub(crate) translations: Translations,
@@ -102,6 +111,8 @@ impl SetupKit {
                 theme: Theme::new(),
                 logo: None,
                 home: "/".to_owned(),
+                version: None,
+                footer: Vec::new(),
                 drivers: Vec::new(),
                 app_steps: Vec::new(),
                 translations: Translations::bundled(),
@@ -139,6 +150,41 @@ impl SetupKit {
     }
 
     /// Where the finished installation sends the visitor, `/` by default.
+    /// The application's version, shown beside its name at the foot of every page, such as
+    /// `env!("CARGO_PKG_VERSION")`.
+    pub fn version(self, version: impl Into<String>) -> Self {
+        let version = version.into();
+        self.configure(|inner| inner.version = Some(version))
+    }
+
+    /// A line of the application's own at the foot of every page, such as a copyright notice.
+    /// Write it in English: it is translated like the wizard's own text, and `:year` becomes the
+    /// current year, as in `© :year Acme Inc.`
+    pub fn footer(self, text: impl Into<String>) -> Self {
+        let item = FooterItem {
+            text: text.into(),
+            url: None,
+        };
+        self.configure(|inner| inner.footer.push(item))
+    }
+
+    /// A link at the foot of every page, such as the documentation or support. The URL is
+    /// absolute (`https://…`) or a path on this site (`/help`).
+    pub fn footer_link(self, text: impl Into<String>, url: impl Into<String>) -> Self {
+        let url = url.into();
+        assert!(
+            (url.starts_with("https://") || url.starts_with("http://") || url.starts_with('/'))
+                && !url.starts_with("//")
+                && !url.contains(['"', '\'', '<', '>', ' ', '\n']),
+            "the setup wizard's footer link must be an http(s) URL or a path such as /help, not `{url}`"
+        );
+        let item = FooterItem {
+            text: text.into(),
+            url: Some(url),
+        };
+        self.configure(|inner| inner.footer.push(item))
+    }
+
     pub fn home(self, path: impl Into<String>) -> Self {
         self.configure(|inner| inner.home = path.into())
     }

@@ -252,3 +252,31 @@ async fn the_theme_styles_every_page() {
         .assert_see_html(r#"<link rel="stylesheet" href="/css/setup.css">"#)
         .assert_see_html(r#"<body class="sk" data-scheme="auto" data-rail="surface" data-page="welcome">"#);
 }
+
+#[laravel::test]
+async fn the_application_adds_its_own_lines_to_the_footer() {
+    let app = configure_with(
+        SetupKit::new("Acme")
+            .version("2.4.0")
+            .footer("© :year Acme Inc.")
+            .footer_link("Documentation", "https://docs.acme.test")
+            .footer_link("Help", "/help")
+            .step(Greeting),
+    )
+    .create();
+
+    app.get("/install")
+        .await
+        .assert_see_html(r#"Acme <span class="sk-footer-version">2.4.0</span>"#)
+        .assert_see("Acme Inc.")
+        .assert_dont_see(":year")
+        .assert_see_html(r#"<a href="https://docs.acme.test" target="_blank" rel="noopener">Documentation</a>"#)
+        .assert_see_html(r#"<a href="/help">Help</a>"#)
+        .assert_see("Powered by");
+}
+
+#[test]
+#[should_panic(expected = "footer link")]
+fn a_footer_link_must_be_a_web_address_or_a_path() {
+    let _ = SetupKit::new("Acme").footer_link("Click", "javascript:alert(1)");
+}
