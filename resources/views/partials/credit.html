@@ -1,0 +1,9 @@
+<footer class="sk-credit">
+    {{ "Powered by"|t(locale) }}
+    {% if credit.url %}
+        <a href="{{ credit.url }}" target="_blank" rel="noopener">{{ credit.name }}</a>
+    {% else %}
+        <strong>{{ credit.name }}</strong>
+    {% endif %}
+    <span class="sk-credit-version">v{{ credit.version }}</span>
+</footer>

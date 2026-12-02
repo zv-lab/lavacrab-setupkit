@@ -26,13 +26,13 @@ Enable the features for the databases the wizard may offer: `postgres`, `mysql` 
 Register SetupKit as a service provider:
 
 ```rust
-use lavacrab_setupkit::{Driver, SetupKit};
+use lavacrab_setupkit::{Driver, SetupKit, Theme};
 
 Application::configure().with_providers(|providers| {
     providers.add(
         SetupKit::new("Acme")
             .logo(include_str!("../resources/logo.svg"))
-            .accent("#2f5ff0")
+            .theme(Theme::new().accent("#2f5ff0"))
             .database([Driver::Postgres])
             .step(CreateAccount)
             .translations("id", include_str!("../lang/id.json"))
@@ -84,6 +84,64 @@ impl Step for CreateAccount {
 - **Rejections** point at a field or the whole step, with `:placeholders` filled from `Rejection::with` and an optional technical detail.
 
 Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
+
+## Theming
+
+The wizard should look like part of your application. There are three levels, from a few lines to full control.
+
+**1. The theme builder** covers what most applications change:
+
+```rust
+use lavacrab_setupkit::{Rail, Scheme, Theme};
+
+SetupKit::new("Acme").theme(
+    Theme::new()
+        .accent("#7c3aed")              // buttons, links and the rail
+        .accent_contrast("#ffffff")     // text on the accent; use a dark one for a light accent
+        .font("Inter, system-ui, sans-serif")
+        .mono_font("'JetBrains Mono', monospace")
+        .radius(8)                      // fields and buttons; panels and the frame scale with it
+        .scheme(Scheme::Auto)           // Light (default), Dark, or Auto from the visitor's system
+        .rail(Rail::Surface)            // Accent (default) fills the rail; Surface keeps it quiet
+        .stylesheet("/css/setup.css"),  // loaded after the wizard's own stylesheet
+)
+```
+
+**2. Design tokens and classes.** Every color, font, radius and width is a `--sk-*` custom property on `.sk`, the page's `<body>`, and every element has an `sk-` class. A stylesheet from `Theme::stylesheet`, served from your `public` directory, can change any of them:
+
+```css
+.sk {
+    --sk-paper: #f4f4f5;          /* page background */
+    --sk-surface: #ffffff;        /* the frame */
+    --sk-sunken: #f4f4f5;         /* quiet backgrounds */
+    --sk-ink: #09090b;            /* text */
+    --sk-muted: #71717a;          /* secondary text */
+    --sk-line: #e4e4e7;           /* dividers */
+    --sk-frame-width: 60rem;
+    --sk-content-width: 40rem;
+}
+
+.sk-button {
+    letter-spacing: 0.01em;
+}
+```
+
+Colors are written with `light-dark()`, so one value can serve both schemes: `--sk-paper: light-dark(#f4f4f5, #09090b)`. The body also carries `data-scheme`, `data-rail` and `data-page` (`welcome`, `step-<key>` or `done`) for rules that only apply to one of them. The full list of tokens is at the top of [`public/setupkit.css`](public/setupkit.css).
+
+**3. Your own templates.** Copy any view from [`resources/views`](resources/views) into your application at `resources/views/vendor/setupkit/` and change it; the copy wins over the one SetupKit embeds. The layout is split so you rarely need to copy much:
+
+| View | What it draws |
+| --- | --- |
+| `layout.html` | The page: head, frame, rail, stage and credit |
+| `partials/head.html` | Empty; add web fonts, icons or meta tags to every page |
+| `partials/rail.html` | Your name and logo, the path through setup, the note at the bottom |
+| `partials/language-menu.html` | The language menu |
+| `partials/check.html` | One requirement or pending migration |
+| `partials/field.html` | One form field with its label, help and error |
+| `partials/credit.html` | The "Powered by" line |
+| `welcome.html`, `step.html`, `done.html` | The setup token page, every step, the last page |
+
+To replace the whole stylesheet instead, put your own at `public/vendor/setupkit/setupkit.css`. Keep the `data-*` attributes the templates use: the script that formats the token, searches languages and reveals passwords looks for them.
 
 ## Configuration
 

@@ -1,0 +1,27 @@
+<aside class="sk-rail" aria-label="{{ "Setup steps"|t(locale) }}">
+    <div class="sk-brand">
+        {% if logo %}<span class="sk-brand-mark">{{ logo|safe }}</span>{% endif %}
+        <span class="sk-brand-name">{{ name }}</span>
+    </div>
+
+    <ol class="sk-path">
+        {% for item in progress %}
+            <li class="sk-path-step is-{{ item.state }}"{% if item.state == "current" %} aria-current="step"{% endif %}>
+                <span class="sk-node" aria-hidden="true">
+                    {% if item.state == "done" %}
+                        <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                    {% else %}
+                        {{ loop.index }}
+                    {% endif %}
+                </span>
+                <span class="sk-path-title">{{ item.title }}</span>
+                {% if item.state == "done" %}<span class="sk-sr-only">{{ "(done)"|t(locale) }}</span>{% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+
+    <p class="sk-rail-note">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75l5.25 2v4c0 3.1-2.2 5.6-5.25 6.5C4.95 13.35 2.75 10.85 2.75 7.75v-4z" /></svg>
+        {{ "Nothing is shared outside this server during setup."|t(locale) }}
+    </p>
+</aside>

@@ -11,7 +11,7 @@ use laravel::view::minijinja::value::Kwargs;
 use serde::Serialize;
 
 use crate::step::{CheckState, Context, FieldKind, Input, Rejection, Step, Width};
-use crate::{SetupKit, gate};
+use crate::{Rail, Scheme, SetupKit, gate};
 
 const TOKEN_COOKIE: &str = "setupkit_token";
 const LOCALE_COOKIE: &str = "setupkit_locale";
@@ -176,7 +176,10 @@ fn next_url(steps: &[Arc<dyn Step>], open: Option<usize>) -> String {
 #[derive(Serialize)]
 struct Layout {
     name: String,
-    accent: String,
+    theme_css: String,
+    scheme: Scheme,
+    rail: Rail,
+    stylesheets: Vec<String>,
     logo: Option<&'static str>,
     locale: String,
     language: String,
@@ -255,7 +258,10 @@ fn layout(context: &Context, steps: &[Arc<dyn Step>], position: Position) -> Lay
 
     Layout {
         name: inner.name.clone(),
-        accent: inner.accent.clone(),
+        theme_css: inner.theme.css(),
+        scheme: inner.theme.scheme,
+        rail: inner.theme.rail,
+        stylesheets: inner.theme.stylesheets.clone(),
         logo: inner.logo,
         locale: context.locale.clone(),
         language: inner

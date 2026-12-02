@@ -6,85 +6,28 @@
         <meta name="robots" content="noindex">
         <title>{% block title %}{% endblock %} · {{ "Set up :name"|t(locale, name=name) }}</title>
         <link rel="stylesheet" href="{{ vendor_asset("setupkit", "setupkit.css") }}">
-        <style>:root { --accent: {{ accent }}; }</style>
+        <style>{{ theme_css|safe }}</style>
+        {% for stylesheet in stylesheets %}
+            <link rel="stylesheet" href="{{ stylesheet }}">
+        {% endfor %}
         <script src="{{ vendor_asset("setupkit", "setupkit.js") }}" defer></script>
+        {% include "setupkit::partials.head" %}
     </head>
-    <body>
-        <div class="frame">
-            <aside class="rail" aria-label="{{ "Setup steps"|t(locale) }}">
-                <div class="brand">
-                    {% if logo %}<span class="brand-mark">{{ logo|safe }}</span>{% endif %}
-                    <span class="brand-name">{{ name }}</span>
-                </div>
+    <body class="sk" data-scheme="{{ scheme }}" data-rail="{{ rail }}" data-page="{% block page %}{% endblock %}">
+        <div class="sk-frame">
+            {% include "setupkit::partials.rail" %}
 
-                <ol class="path">
-                    {% for item in progress %}
-                        <li class="path-step is-{{ item.state }}"{% if item.state == "current" %} aria-current="step"{% endif %}>
-                            <span class="node" aria-hidden="true">
-                                {% if item.state == "done" %}
-                                    <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
-                                {% else %}
-                                    {{ loop.index }}
-                                {% endif %}
-                            </span>
-                            <span class="path-title">{{ item.title }}</span>
-                            {% if item.state == "done" %}<span class="sr-only">{{ "(done)"|t(locale) }}</span>{% endif %}
-                        </li>
-                    {% endfor %}
-                </ol>
-
-                <p class="rail-note">
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75l5.25 2v4c0 3.1-2.2 5.6-5.25 6.5C4.95 13.35 2.75 10.85 2.75 7.75v-4z" /></svg>
-                    {{ "Nothing is shared outside this server during setup."|t(locale) }}
-                </p>
-            </aside>
-
-            <main class="stage">
-                <header class="stage-bar">
-                    <p class="stage-meta">{% block meta %}{% endblock %}</p>
-                    <details class="language-menu" data-language-menu>
-                        <summary aria-label="{{ "Language: :language"|t(locale, language=language) }}">
-                            {% for item in languages if item.current %}
-                                {% if item.flag %}<img class="flag" src="{{ item.flag }}" alt="" width="20" height="15">{% else %}<span class="flag is-code">{{ item.code|upper }}</span>{% endif %}
-                            {% endfor %}
-                            <span class="language-current">{{ language }}</span>
-                            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
-                        </summary>
-
-                        <div class="menu">
-                            <div class="menu-search" data-language-search hidden>
-                                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3 3" /></svg>
-                                <input type="search" placeholder="{{ "Search languages"|t(locale) }}" aria-label="{{ "Search languages"|t(locale) }}" autocomplete="off" spellcheck="false">
-                            </div>
-                            <ul class="menu-list" aria-label="{{ "Language"|t(locale) }}">
-                                {% for item in languages %}
-                                    <li data-language="{{ item.label|lower }} {{ item.code|lower }}">
-                                        <a href="{{ item.url }}" lang="{{ item.code }}" hreflang="{{ item.code }}"{% if item.current %} aria-current="true"{% endif %}>
-                                            {% if item.flag %}<img class="flag" src="{{ item.flag }}" alt="" width="20" height="15">{% else %}<span class="flag is-code">{{ item.code|upper }}</span>{% endif %}
-                                            <span class="menu-label">{{ item.label }}</span>
-                                            <span class="menu-code">{{ item.code|upper }}</span>
-                                            {% if item.current %}<svg class="menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>{% endif %}
-                                        </a>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                            <p class="menu-empty" data-language-empty hidden>{{ "No language matches that search."|t(locale) }}</p>
-                        </div>
-                    </details>
+            <main class="sk-stage">
+                <header class="sk-stage-bar">
+                    <p class="sk-stage-meta">{% block meta %}{% endblock %}</p>
+                    {% include "setupkit::partials.language-menu" %}
                 </header>
 
-                <div class="stage-body">
+                <div class="sk-stage-body">
                     {% block content %}{% endblock %}
                 </div>
 
-                <footer class="credit">
-                    {% if credit.url %}
-                        {{ "Powered by"|t(locale) }} <a href="{{ credit.url }}" target="_blank" rel="noopener">{{ credit.name }}</a>
-                    {% else %}
-                        {{ "Powered by"|t(locale) }} <strong>{{ credit.name }}</strong>
-                    {% endif %}
-                    <span class="credit-version">v{{ credit.version }}</span>
-                </footer>
+                {% include "setupkit::partials.credit" %}
             </main>
         </div>
     </body>

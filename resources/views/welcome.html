@@ -2,51 +2,53 @@
 
 {% block title %}{{ "Setup token"|t(locale) }}{% endblock %}
 
+{% block page %}welcome{% endblock %}
+
 {% block meta %}{{ "Step :number of :steps"|t(locale, number=1, steps=total) }}{% endblock %}
 
 {% block content %}
-    <h1>{{ "Set up :name"|t(locale, name=name) }}</h1>
-    <p class="lead">
+    <h1 class="sk-title">{{ "Set up :name"|t(locale, name=name) }}</h1>
+    <p class="sk-lead">
         {{ "A few steps connect :name to its database and create the first account. It takes about two minutes."|t(locale, name=name) }}
     </p>
 
     {% if verified %}
-        <section class="verified" aria-live="polite">
-            <span class="verified-icon" aria-hidden="true">
+        <section class="sk-verified" aria-live="polite">
+            <span class="sk-verified-icon" aria-hidden="true">
                 <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
             </span>
             <div>
-                <h2>{{ "Setup token verified"|t(locale) }}</h2>
-                <p>{{ "This browser can run setup for the next 24 hours. Nobody else can without the token."|t(locale) }}</p>
+                <h2 class="sk-verified-title">{{ "Setup token verified"|t(locale) }}</h2>
+                <p class="sk-verified-text">{{ "This browser can run setup for the next 24 hours. Nobody else can without the token."|t(locale) }}</p>
             </div>
         </section>
 
-        <div class="actions">
-            <a class="button" href="{{ next_url }}">{{ "Continue to :step"|t(locale, step=next_title) }}</a>
+        <div class="sk-actions">
+            <a class="sk-button" href="{{ next_url }}">{{ "Continue to :step"|t(locale, step=next_title) }}</a>
         </div>
     {% else %}
-        <form method="post" action="/install" class="form" data-busy="{{ "Checking…"|t(locale) }}" novalidate>
-            <div class="field token-field{% if error %} has-error{% endif %}">
-                <div class="field-head">
-                    <label for="token">{{ "Setup token"|t(locale) }}</label>
-                    <span class="token-count" data-token-count data-template="{{ ":count of 20 characters"|t(locale) }}" aria-hidden="true"></span>
+        <form method="post" action="/install" class="sk-form" data-busy="{{ "Checking…"|t(locale) }}" novalidate>
+            <div class="sk-field sk-token-field{% if error %} has-error{% endif %}">
+                <div class="sk-field-head">
+                    <label class="sk-label" for="token">{{ "Setup token"|t(locale) }}</label>
+                    <span class="sk-token-count" data-token-count data-template="{{ ":count of 20 characters"|t(locale) }}" aria-hidden="true"></span>
                 </div>
-                <input id="token" name="token" class="token-input" value="{{ token }}" required autofocus
+                <input id="token" name="token" class="sk-control sk-token-input" value="{{ token }}" required autofocus
                        data-token maxlength="29" autocomplete="off" spellcheck="false" autocapitalize="characters"
                        placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
                        aria-describedby="{% if error %}token-error {% endif %}token-help"
                        {% if error %}aria-invalid="true"{% endif %}>
                 {% if error %}
-                    <p class="field-error" id="token-error" role="alert">{{ error }}</p>
+                    <p class="sk-field-error" id="token-error" role="alert">{{ error }}</p>
                 {% endif %}
-                <p class="help" id="token-help">
+                <p class="sk-help" id="token-help">
                     {{ "The server printed it to its log when it started. You can also run:"|t(locale) }}
-                    <code>{{ token_hint }}</code>
+                    <code class="sk-code">{{ token_hint }}</code>
                 </p>
             </div>
 
-            <div class="actions">
-                <button type="submit" class="button"><span class="button-label">{{ "Verify token"|t(locale) }}</span></button>
+            <div class="sk-actions">
+                <button type="submit" class="sk-button"><span class="sk-button-label">{{ "Verify token"|t(locale) }}</span></button>
             </div>
         </form>
     {% endif %}

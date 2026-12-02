@@ -1,0 +1,29 @@
+<details class="sk-language-menu" data-language-menu>
+    <summary aria-label="{{ "Language: :language"|t(locale, language=language) }}">
+        {% for item in languages if item.current %}
+            {% if item.flag %}<img class="sk-flag" src="{{ item.flag }}" alt="" width="20" height="15">{% else %}<span class="sk-flag is-code">{{ item.code|upper }}</span>{% endif %}
+        {% endfor %}
+        <span class="sk-language-current">{{ language }}</span>
+        <svg class="sk-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
+    </summary>
+
+    <div class="sk-menu">
+        <div class="sk-menu-search" data-language-search hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" /><path d="m10.25 10.25 3 3" /></svg>
+            <input class="sk-control" type="search" placeholder="{{ "Search languages"|t(locale) }}" aria-label="{{ "Search languages"|t(locale) }}" autocomplete="off" spellcheck="false">
+        </div>
+        <ul class="sk-menu-list" aria-label="{{ "Language"|t(locale) }}">
+            {% for item in languages %}
+                <li data-language="{{ item.label|lower }} {{ item.code|lower }}">
+                    <a href="{{ item.url }}" lang="{{ item.code }}" hreflang="{{ item.code }}"{% if item.current %} aria-current="true"{% endif %}>
+                        {% if item.flag %}<img class="sk-flag" src="{{ item.flag }}" alt="" width="20" height="15">{% else %}<span class="sk-flag is-code">{{ item.code|upper }}</span>{% endif %}
+                        <span class="sk-menu-label">{{ item.label }}</span>
+                        <span class="sk-menu-code">{{ item.code|upper }}</span>
+                        {% if item.current %}<svg class="sk-menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>{% endif %}
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+        <p class="sk-menu-empty" data-language-empty hidden>{{ "No language matches that search."|t(locale) }}</p>
+    </div>
+</details>

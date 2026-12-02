@@ -26,6 +26,7 @@ mod http;
 mod i18n;
 mod step;
 mod steps;
+mod theme;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -45,6 +46,7 @@ pub use async_trait::async_trait;
 pub use env_file::EnvFile;
 pub use step::{Check, CheckState, Context, Field, FieldKind, Input, Rejection, Step, Width};
 pub use steps::database::Driver;
+pub use theme::{Rail, Scheme, Theme};
 
 use crate::i18n::Translations;
 
@@ -60,7 +62,7 @@ pub struct SetupKit {
 
 pub(crate) struct Inner {
     pub(crate) name: String,
-    pub(crate) accent: String,
+    pub(crate) theme: Theme,
     pub(crate) logo: Option<&'static str>,
     pub(crate) home: String,
     pub(crate) drivers: Vec<Driver>,
@@ -97,7 +99,7 @@ impl SetupKit {
         Self {
             inner: Arc::new(Inner {
                 name: name.into(),
-                accent: "#2f5ff0".to_owned(),
+                theme: Theme::new(),
                 logo: None,
                 home: "/".to_owned(),
                 drivers: Vec::new(),
@@ -126,14 +128,9 @@ impl SetupKit {
         self
     }
 
-    /// The color of buttons and highlights, such as `#2f5ff0`.
-    pub fn accent(self, color: impl Into<String>) -> Self {
-        let color = color.into();
-        assert!(
-            color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit()),
-            "the installer's accent must be a hex color such as #2f5ff0"
-        );
-        self.configure(|inner| inner.accent = color)
+    /// How the wizard looks: colors, font, corners, light or dark, and extra stylesheets.
+    pub fn theme(self, theme: Theme) -> Self {
+        self.configure(|inner| inner.theme = theme)
     }
 
     /// An SVG mark shown beside the application's name. It's trusted markup from your own code.

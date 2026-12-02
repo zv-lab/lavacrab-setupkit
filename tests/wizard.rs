@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use lavacrab_setupkit::{Context, Field, Input, Rejection, SetupKit, Step, async_trait};
+use lavacrab_setupkit::{Context, Field, Input, Rail, Rejection, Scheme, SetupKit, Step, Theme, async_trait};
 
 /// A step that stores a greeting in `.env`, so each test's progress stays in its own file.
 struct Greeting;
@@ -220,12 +220,35 @@ async fn the_language_menu_shows_a_flag_or_the_code_of_each_language() {
 
     app.get("/install")
         .await
-        .assert_see_html(r#"<img class="flag" src="/vendor/setupkit/flags/gb.svg""#)
-        .assert_see_html(r#"<img class="flag" src="/vendor/setupkit/flags/id.svg""#)
-        .assert_see_html(r#"<span class="flag is-code">FR</span>"#)
-        .assert_see_html(r#"<img class="flag" src="/images/flags/jp.svg""#)
+        .assert_see_html(r#"<img class="sk-flag" src="/vendor/setupkit/flags/gb.svg""#)
+        .assert_see_html(r#"<img class="sk-flag" src="/vendor/setupkit/flags/id.svg""#)
+        .assert_see_html(r#"<span class="sk-flag is-code">FR</span>"#)
+        .assert_see_html(r#"<img class="sk-flag" src="/images/flags/jp.svg""#)
         .assert_see_html(r#"data-language="français fr""#)
         .assert_see("Search languages");
 
     app.get("/vendor/setupkit/flags/gb.svg").await.assert_ok();
+}
+
+#[laravel::test]
+async fn the_theme_styles_every_page() {
+    let app = configure_with(
+        SetupKit::new("Acme")
+            .theme(
+                Theme::new()
+                    .accent("#7c3aed")
+                    .font("Inter, sans-serif")
+                    .scheme(Scheme::Auto)
+                    .rail(Rail::Surface)
+                    .stylesheet("/css/setup.css"),
+            )
+            .step(Greeting),
+    )
+    .create();
+
+    app.get("/install")
+        .await
+        .assert_see_html("<style>.sk { --sk-accent: #7c3aed; --sk-font: Inter, sans-serif; }</style>")
+        .assert_see_html(r#"<link rel="stylesheet" href="/css/setup.css">"#)
+        .assert_see_html(r#"<body class="sk" data-scheme="auto" data-rail="surface" data-page="welcome">"#);
 }

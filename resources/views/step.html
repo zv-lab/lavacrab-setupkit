@@ -2,108 +2,46 @@
 
 {% block title %}{{ title }}{% endblock %}
 
+{% block page %}step-{{ key }}{% endblock %}
+
 {% block meta %}{{ "Step :number of :steps"|t(locale, number=number, steps=total) }}{% endblock %}
 
 {% block content %}
-    <h1>{{ title }}</h1>
-    <p class="lead">{{ description }}</p>
+    <h1 class="sk-title">{{ title }}</h1>
+    <p class="sk-lead">{{ description }}</p>
 
     {% if error %}
-        <div class="alert" role="alert">
-            <p class="alert-message">{{ error }}</p>
-            {% if error_detail %}<pre class="alert-detail">{{ error_detail }}</pre>{% endif %}
+        <div class="sk-alert" role="alert">
+            <p class="sk-alert-message">{{ error }}</p>
+            {% if error_detail %}<pre class="sk-alert-detail">{{ error_detail }}</pre>{% endif %}
         </div>
     {% endif %}
 
     {% if checks %}
-        <ul class="checks">
+        <ul class="sk-checks">
             {% for check in checks %}
-                <li class="check is-{{ check.state }}">
-                    <span class="check-icon" aria-hidden="true">
-                        {% if check.state == "passed" %}
-                            <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
-                        {% elif check.state == "failed" %}
-                            <svg viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6" /></svg>
-                        {% else %}
-                            <svg viewBox="0 0 16 16"><path d="M8 4.5V8l2.25 1.5" /><circle cx="8" cy="8" r="5.5" /></svg>
-                        {% endif %}
-                    </span>
-                    <div class="check-text">
-                        <p class="check-label">
-                            {{ check.label }}
-                            <span class="sr-only">
-                                {% if check.state == "passed" %}{{ "(passed)"|t(locale) }}{% elif check.state == "failed" %}{{ "(needs attention)"|t(locale) }}{% else %}{{ "(done in this step)"|t(locale) }}{% endif %}
-                            </span>
-                        </p>
-                        {% if check.lines|length > 4 %}
-                            <details class="check-more">
-                                <summary>{{ "Show all :count"|t(locale, count=check.lines|length) }}</summary>
-                                <ul class="check-lines">
-                                    {% for line in check.lines %}<li>{{ line }}</li>{% endfor %}
-                                </ul>
-                            </details>
-                        {% elif check.lines %}
-                            <ul class="check-lines">
-                                {% for line in check.lines %}<li>{{ line }}</li>{% endfor %}
-                            </ul>
-                        {% endif %}
-                    </div>
-                </li>
+                {% include "setupkit::partials.check" %}
             {% endfor %}
         </ul>
     {% endif %}
 
-    <form method="post" action="/install/{{ key }}" class="form" data-busy="{{ "Working…"|t(locale) }}" novalidate>
+    <form method="post" action="/install/{{ key }}" class="sk-form" data-busy="{{ "Working…"|t(locale) }}" novalidate>
         {% if fields %}
-            <div class="fields">
+            <div class="sk-fields">
                 {% for field in fields %}
-                    <div class="field is-{{ field.width }}{% if field.error %} has-error{% endif %}">
-                        <label for="field-{{ field.name }}">
-                            {{ field.label }}
-                            {% if not field.required %}<span class="optional">{{ "optional"|t(locale) }}</span>{% endif %}
-                        </label>
-
-                        {% if field.kind == "select" %}
-                            <select id="field-{{ field.name }}" name="{{ field.name }}"
-                                    {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% endif %}>
-                                {% for value, label in field.options %}
-                                    <option value="{{ value }}"{% if value == field.value %} selected{% endif %}>{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        {% else %}
-                            <div class="input{% if field.kind == "password" %} has-reveal{% endif %}">
-                                <input id="field-{{ field.name }}" name="{{ field.name }}"
-                                       type="{{ "text" if field.kind == "number" else field.kind }}"
-                                       {% if field.kind == "number" %}inputmode="numeric"{% endif %}
-                                       value="{{ field.value }}"
-                                       {% if field.required %}required{% endif %}
-                                       {% if field.autocomplete %}autocomplete="{{ field.autocomplete }}"{% endif %}
-                                       {% if field.error %}aria-invalid="true" aria-describedby="error-{{ field.name }}"{% elif field.help %}aria-describedby="help-{{ field.name }}"{% endif %}
-                                       {% if loop.first %}autofocus{% endif %}>
-                                {% if field.kind == "password" %}
-                                    <button type="button" class="reveal" data-reveal="field-{{ field.name }}"
-                                            data-show="{{ "Show"|t(locale) }}" data-hide="{{ "Hide"|t(locale) }}" aria-pressed="false" hidden>{{ "Show"|t(locale) }}</button>
-                                {% endif %}
-                            </div>
-                        {% endif %}
-
-                        {% if field.error %}
-                            <p class="field-error" id="error-{{ field.name }}">{{ field.error }}</p>
-                        {% elif field.help %}
-                            <p class="help" id="help-{{ field.name }}">{{ field.help }}</p>
-                        {% endif %}
-                    </div>
+                    {% set first = loop.first %}
+                    {% include "setupkit::partials.field" %}
                 {% endfor %}
             </div>
         {% endif %}
 
-        <div class="actions">
+        <div class="sk-actions">
             {% if complete and not fields %}
-                <a class="button" href="{{ next_url }}">{{ "Continue"|t(locale) }}</a>
+                <a class="sk-button" href="{{ next_url }}">{{ "Continue"|t(locale) }}</a>
             {% else %}
-                <button type="submit" class="button"><span class="button-label">{{ action }}</span></button>
+                <button type="submit" class="sk-button"><span class="sk-button-label">{{ action }}</span></button>
                 {% if complete %}
-                    <a class="button is-quiet" href="{{ next_url }}">{{ "Keep it as it is"|t(locale) }}</a>
+                    <a class="sk-button is-quiet" href="{{ next_url }}">{{ "Keep it as it is"|t(locale) }}</a>
                 {% endif %}
             {% endif %}
         </div>

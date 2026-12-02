@@ -5,7 +5,7 @@
     // Groups the setup token as XXXXX-XXXXX-XXXXX-XXXXX and enables the button once it's whole.
     const token = document.querySelector('[data-token]');
     if (token) {
-        const field = token.closest('.field');
+        const field = token.closest('.sk-field');
         const counter = document.querySelector('[data-token-count]');
         const submit = token.form.querySelector('button[type="submit"]');
 
@@ -110,7 +110,7 @@
             });
             button.disabled = true;
             button.classList.add('is-busy');
-            button.querySelector('.button-label').textContent = form.dataset.busy;
+            button.querySelector('.sk-button-label').textContent = form.dataset.busy;
         });
     });
 })();

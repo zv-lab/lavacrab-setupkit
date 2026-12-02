@@ -1,0 +1,31 @@
+<li class="sk-check is-{{ check.state }}">
+    <span class="sk-check-icon" aria-hidden="true">
+        {% if check.state == "passed" %}
+            <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+        {% elif check.state == "failed" %}
+            <svg viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6" /></svg>
+        {% else %}
+            <svg viewBox="0 0 16 16"><path d="M8 4.5V8l2.25 1.5" /><circle cx="8" cy="8" r="5.5" /></svg>
+        {% endif %}
+    </span>
+    <div class="sk-check-text">
+        <p class="sk-check-label">
+            {{ check.label }}
+            <span class="sk-sr-only">
+                {% if check.state == "passed" %}{{ "(passed)"|t(locale) }}{% elif check.state == "failed" %}{{ "(needs attention)"|t(locale) }}{% else %}{{ "(done in this step)"|t(locale) }}{% endif %}
+            </span>
+        </p>
+        {% if check.lines|length > 4 %}
+            <details class="sk-check-more">
+                <summary>{{ "Show all :count"|t(locale, count=check.lines|length) }}</summary>
+                <ul class="sk-check-lines">
+                    {% for line in check.lines %}<li>{{ line }}</li>{% endfor %}
+                </ul>
+            </details>
+        {% elif check.lines %}
+            <ul class="sk-check-lines">
+                {% for line in check.lines %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+</li>
