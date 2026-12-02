@@ -11,10 +11,12 @@ use laravel::view::minijinja::value::Kwargs;
 use serde::Serialize;
 
 use crate::step::{CheckState, Context, FieldKind, Input, Rejection, Step, Width};
-use crate::{FooterItem, Rail, Scheme, SetupKit, gate};
+use crate::{FooterItem, Rail, Scheme, SetupKit, Toasts, gate};
 
 const TOKEN_COOKIE: &str = "setupkit_token";
 const LOCALE_COOKIE: &str = "setupkit_locale";
+/// Names what just finished (`token` or a step's key) for the next page to announce.
+const NOTICE_COOKIE: &str = "setupkit_notice";
 
 pub(crate) fn register(kit: &SetupKit, app: &mut Registrar) {
     // Outside the `web` group: the session, its cookies and its CSRF token live in a database that
@@ -188,6 +190,81 @@ struct Layout {
     app: AppFooter,
     year: i16,
     credit: Credit,
+    toasts: Option<ToastSetup>,
+}
+
+/// What the page script needs to show toasts, or `None` when the theme turns them off.
+#[derive(Serialize)]
+struct ToastSetup {
+    position: Toasts,
+    theme: &'static str,
+    labels: ToastLabels,
+    show: Option<Toast>,
+}
+
+#[derive(Serialize)]
+struct ToastLabels {
+    region: String,
+    dismiss: String,
+}
+
+/// One toast for the page to show as it opens.
+#[derive(Serialize)]
+struct Toast {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    title: String,
+}
+
+impl Toast {
+    fn success(title: String) -> Self {
+        Self { kind: "success", title }
+    }
+
+    fn error(title: String) -> Self {
+        Self { kind: "error", title }
+    }
+}
+
+impl Layout {
+    fn announce(&mut self, toast: Option<Toast>) {
+        if let Some(setup) = &mut self.toasts {
+            setup.show = toast;
+        }
+    }
+}
+
+/// The notice the previous request left, as a toast in the visitor's language.
+fn notice(context: &Context, steps: &[Arc<dyn Step>], request: &Request) -> Option<Toast> {
+    let key = request.cookie(NOTICE_COOKIE)?;
+    if key == "token" {
+        return Some(Toast::success(context.translate("Setup token verified")));
+    }
+    let step = steps.iter().find(|step| step.key() == key)?;
+    let params = BTreeMap::from([("step".to_owned(), context.translate(step.title()))]);
+    Some(Toast::success(context.installer.inner.translations.translate(
+        &context.locale,
+        step.done(),
+        &params,
+    )))
+}
+
+/// A notice cookie for the next page; it lives just long enough to follow a redirect.
+fn notice_cookie(key: &str) -> Cookie {
+    Cookie::new(NOTICE_COOKIE, key.to_owned())
+        .path("/install")
+        .same_site(SameSite::Strict)
+        .http_only(true)
+        .max_age(1.minutes())
+}
+
+/// Drops the notice once a page has shown it.
+fn consume_notice(request: &Request, response: Response) -> Response {
+    if request.cookie(NOTICE_COOKIE).is_some() {
+        response.without_cookie(Cookie::new(NOTICE_COOKIE, "").path("/install"))
+    } else {
+        response
+    }
 }
 
 /// What the application shows of its own at the foot of every page.
@@ -295,6 +372,19 @@ fn layout(context: &Context, steps: &[Arc<dyn Step>], position: Position) -> Lay
             items: inner.footer.clone(),
         },
         year: laravel::now().year(),
+        toasts: (inner.theme.toasts != Toasts::Off).then(|| ToastSetup {
+            position: inner.theme.toasts,
+            theme: match inner.theme.scheme {
+                Scheme::Light => "light",
+                Scheme::Dark => "dark",
+                Scheme::Auto => "system",
+            },
+            labels: ToastLabels {
+                region: context.translate("Notifications"),
+                dismiss: context.translate("Dismiss notification"),
+            },
+            show: None,
+        }),
         credit: Credit {
             name: "LavaCrab SetupKit",
             version: env!("CARGO_PKG_VERSION"),
@@ -322,6 +412,7 @@ async fn welcome_page(
     verified: bool,
     token: String,
     error: Option<String>,
+    notice: Option<Toast>,
 ) -> laravel::Result<Response> {
     let steps = kit.inner.steps();
     let open = first_incomplete(&steps, context).await?;
@@ -333,7 +424,7 @@ async fn welcome_page(
         Position::Locked
     };
 
-    let page = WelcomePage {
+    let mut page = WelcomePage {
         layout: layout(context, &steps, position),
         total: steps.len() + 1,
         verified,
@@ -347,8 +438,11 @@ async fn welcome_page(
         error,
     };
     let status = if page.error.is_some() {
+        page.layout
+            .announce(Some(Toast::error(context.translate("Check the highlighted fields."))));
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
+        page.layout.announce(notice);
         StatusCode::OK
     };
 
@@ -377,7 +471,9 @@ pub async fn welcome(
         return Ok(Redirect::to(kit.inner.home.as_str()).into_response());
     }
 
-    welcome_page(&kit, &context, has_token(&kit, &request), String::new(), None).await
+    let notice = notice(&context, &steps, &request);
+    let page = welcome_page(&kit, &context, has_token(&kit, &request), String::new(), None, notice).await?;
+    Ok(consume_notice(&request, page))
 }
 
 /// `POST /install`: checks the token, then confirms it before the first step opens.
@@ -399,11 +495,12 @@ pub async fn verify(
         } else {
             "That setup token doesn't match. Compare it with the server log and try again."
         };
-        return welcome_page(&kit, &context, false, token, Some(context.translate(message))).await;
+        return welcome_page(&kit, &context, false, token, Some(context.translate(message)), None).await;
     }
 
     Ok(Redirect::to("/install")
         .with_cookie(cookie(TOKEN_COOKIE, token))
+        .with_cookie(notice_cookie("token"))
         .into_response())
 }
 
@@ -490,6 +587,7 @@ async fn render_step(
     open: usize,
     input: Option<&Input>,
     rejection: Option<Rejection>,
+    notice: Option<Toast>,
 ) -> laravel::Result<Response> {
     let step = &steps[index];
     let inner = &context.installer.inner;
@@ -499,7 +597,7 @@ async fn render_step(
     let checks = step.checks(context).await?;
     let fields = step.fields(context).await?;
 
-    let page = StepPage {
+    let mut page = StepPage {
         layout: layout(context, steps, Position::Step { current: index, open }),
         key: step.key(),
         // The setup token is the first entry of the path.
@@ -551,9 +649,17 @@ async fn render_step(
         error_detail: rejection.detail.clone(),
     };
 
-    let status = if page.error.is_some() || page.fields.iter().any(|field| field.error.is_some()) {
+    let status = if page.error.is_some() {
+        page.layout.announce(Some(Toast::error(
+            context.translate("This step didn't finish. See why below."),
+        )));
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else if page.fields.iter().any(|field| field.error.is_some()) {
+        page.layout
+            .announce(Some(Toast::error(context.translate("Check the highlighted fields."))));
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
+        page.layout.announce(notice);
         StatusCode::OK
     };
 
@@ -573,7 +679,11 @@ pub async fn show(
 
     let context = context(&kit, &request, &migrations);
     match locate(&kit, &context, &key).await? {
-        Ok((index, steps, open)) => render_step(&context, &steps, index, open, None, None).await,
+        Ok((index, steps, open)) => {
+            let notice = notice(&context, &steps, &request);
+            let page = render_step(&context, &steps, index, open, None, None, notice).await?;
+            Ok(consume_notice(&request, page))
+        }
         Err(redirect) => Ok(redirect),
     }
 }
@@ -600,11 +710,13 @@ pub async fn submit(
 
     let input = Input::new(form(&request));
     if let Err(rejection) = steps[index].run(&context, &input).await {
-        return render_step(&context, &steps, index, open, Some(&input), Some(rejection)).await;
+        return render_step(&context, &steps, index, open, Some(&input), Some(rejection), None).await;
     }
 
     let open = first_incomplete(&steps, &context).await?;
-    Ok(Redirect::to(next_url(&steps, open)).into_response())
+    Ok(Redirect::to(next_url(&steps, open))
+        .with_cookie(notice_cookie(steps[index].key()))
+        .into_response())
 }
 
 #[derive(Serialize)]
@@ -633,13 +745,16 @@ pub async fn finish(
 
     kit.inner.mark_installed()?;
 
-    let page = DonePage {
+    let mut page = DonePage {
         layout: layout(&context, &steps, Position::Finished),
         home: kit.inner.home.clone(),
         restart: !kit.inner.drivers.is_empty(),
     };
 
-    Ok(view("setupkit::done", page)
+    page.layout.announce(notice(&context, &steps, &request));
+
+    let response = view("setupkit::done", page)
         .into_response()
-        .without_cookie(Cookie::new(TOKEN_COOKIE, "").path("/install")))
+        .without_cookie(Cookie::new(TOKEN_COOKIE, "").path("/install"));
+    Ok(consume_notice(&request, response))
 }

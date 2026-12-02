@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use lavacrab_setupkit::{Context, Field, Input, Rail, Rejection, Scheme, SetupKit, Step, Theme, async_trait};
+use lavacrab_setupkit::{Context, Field, Input, Rail, Rejection, Scheme, SetupKit, Step, Theme, Toasts, async_trait};
 
 /// A step that stores a greeting in `.env`, so each test's progress stays in its own file.
 struct Greeting;
@@ -279,4 +279,56 @@ async fn the_application_adds_its_own_lines_to_the_footer() {
 #[should_panic(expected = "footer link")]
 fn a_footer_link_must_be_a_web_address_or_a_path() {
     let _ = SetupKit::new("Acme").footer_link("Click", "javascript:alert(1)");
+}
+
+#[laravel::test(app = create)]
+async fn toasts_report_how_each_step_went(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    let verified = app.post("/install").form([("token", token.as_str())]).await;
+    verified.assert_redirect_to("/install");
+    app.get("/install")
+        .with_cookies_from(&verified)
+        .await
+        .assert_see_html(r#""show":{"type":"success","title":"Setup token verified"}"#);
+
+    app.post("/install")
+        .form([("token", "AAAAA-BBBBB-CCCCC-DDDDD")])
+        .await
+        .assert_see_html(r#""show":{"type":"error","title":"Check the highlighted fields."}"#);
+
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "This greeting is far too long")])
+        .await
+        .assert_see_html(r#""show":{"type":"error","title":"Check the highlighted fields."}"#);
+
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "Hello")])
+        .await
+        .assert_redirect_to("/install/finish");
+
+    app.get("/install/finish")
+        .cookie("setupkit_token", &token)
+        .cookie("setupkit_notice", "greeting")
+        .await
+        .assert_see_html(r#""show":{"type":"success","title":"Greeting saved"}"#);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn toasts_can_be_turned_off() {
+    let app = configure_with(
+        SetupKit::new("Acme")
+            .theme(Theme::new().toasts(Toasts::Off))
+            .step(Greeting),
+    )
+    .create();
+
+    app.get("/install")
+        .await
+        .assert_ok()
+        .assert_dont_see_html(r#"id="sk-toasts""#);
 }

@@ -37,6 +37,12 @@ pub trait Step: Send + Sync + 'static {
         "Continue"
     }
 
+    /// What the toast says once the step has run, such as "Connected to the database". `:step`
+    /// becomes the step's title.
+    fn done(&self) -> &'static str {
+        ":step saved"
+    }
+
     async fn is_complete(&self, context: &Context) -> laravel::Result<bool>;
 
     /// Does the step's work with what the visitor submitted.

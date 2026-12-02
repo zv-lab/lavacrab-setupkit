@@ -46,7 +46,7 @@ pub use async_trait::async_trait;
 pub use env_file::EnvFile;
 pub use step::{Check, CheckState, Context, Field, FieldKind, Input, Rejection, Step, Width};
 pub use steps::database::Driver;
-pub use theme::{Rail, Scheme, Theme};
+pub use theme::{Rail, Scheme, Theme, Toasts};
 
 /// A line or link the application adds to the foot of every page.
 #[derive(Debug, Clone, serde::Serialize)]

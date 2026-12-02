@@ -10,10 +10,11 @@
         {% for stylesheet in stylesheets %}
             <link rel="stylesheet" href="{{ stylesheet }}">
         {% endfor %}
-        <script src="{{ vendor_asset("setupkit", "setupkit.js") }}" defer></script>
+        <script type="module" src="{{ vendor_asset("setupkit", "setupkit.js") }}"></script>
         {% include "setupkit::partials.head" %}
     </head>
     <body class="sk" data-scheme="{{ scheme }}" data-rail="{{ rail }}" data-page="{% block page %}{% endblock %}">
+        {% if toasts %}<script type="application/json" id="sk-toasts">{{ toasts|tojson }}</script>{% endif %}
         <div class="sk-frame">
             {% include "setupkit::partials.rail" %}
 

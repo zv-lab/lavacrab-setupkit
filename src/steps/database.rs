@@ -202,6 +202,10 @@ impl Step for Database {
         "Connect"
     }
 
+    fn done(&self) -> &'static str {
+        "Connected to the database"
+    }
+
     async fn fields(&self, context: &Context) -> laravel::Result<Vec<Field>> {
         let inner = &context.installer.inner;
         if inner.runtime().database_from_environment {

@@ -407,6 +407,20 @@
     white-space: nowrap;
 }
 
+/*
+ * Toasts come from Ding (public/ding.js), which injects its own styles. These rules hand it the
+ * wizard's tokens, so a theme restyles the toasts too.
+ */
+.sk .tst-viewport {
+    --tst-bg: var(--sk-surface);
+    --tst-fg: var(--sk-ink);
+    --tst-success: var(--sk-success);
+    --tst-error: var(--sk-danger);
+    --tst-info: var(--sk-accent);
+    --tst-ring: var(--sk-line);
+    font-family: var(--sk-font);
+}
+
 /* Language menu: a flag, the current language, and a searchable list. */
 
 .sk-language-menu {

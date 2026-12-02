@@ -25,6 +25,7 @@ pub struct Theme {
     radius: Option<u16>,
     pub(crate) scheme: Scheme,
     pub(crate) rail: Rail,
+    pub(crate) toasts: Toasts,
     pub(crate) stylesheets: Vec<String>,
 }
 
@@ -49,6 +50,22 @@ pub enum Rail {
     Surface,
 }
 
+/// Where toasts appear. While they are on, forms are sent in the background so one toast can
+/// morph from "Connecting…" into how the step went, without reloading the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Toasts {
+    TopLeft,
+    #[default]
+    TopCenter,
+    TopRight,
+    BottomLeft,
+    BottomCenter,
+    BottomRight,
+    /// No toasts: forms post the ordinary way and each page reports on itself.
+    Off,
+}
+
 impl Default for Theme {
     fn default() -> Self {
         Self::new()
@@ -65,6 +82,7 @@ impl Theme {
             radius: None,
             scheme: Scheme::Light,
             rail: Rail::Accent,
+            toasts: Toasts::TopCenter,
             stylesheets: Vec::new(),
         }
     }
@@ -107,6 +125,12 @@ impl Theme {
 
     pub fn rail(mut self, rail: Rail) -> Self {
         self.rail = rail;
+        self
+    }
+
+    /// Where the toasts that report each step appear, or [`Toasts::Off`] for none.
+    pub fn toasts(mut self, toasts: Toasts) -> Self {
+        self.toasts = toasts;
         self
     }
 

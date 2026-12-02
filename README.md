@@ -88,6 +88,20 @@ impl Step for CreateAccount {
 
 Titles, labels, help and messages are English. SetupKit translates them with the catalogs given to `translations`, a `{"English": "Translation"}` JSON object per language. Add languages with `locales`; the language menu shows each with its flag and lets the visitor search them. English and Indonesian come with flags, `flag("fr", "/images/flags/fr.svg")` adds one, and a language without a flag shows its code.
 
+## Toasts
+
+Each step reports how it went in a toast, drawn with [Ding](https://github.com/YusufCeng1z/ding). While a form is sent, a loading toast appears at once; the next page replaces the current one in place, and the same toast morphs into "Connected to the database", "Tables created" or what went wrong. Without JavaScript, forms post the ordinary way and the pages still say everything the toasts do.
+
+A step names its toast with `done`, which defaults to ":step saved":
+
+```rust
+fn done(&self) -> &'static str {
+    "Your account is ready"
+}
+```
+
+`Theme::toasts` places them (`Toasts::TopCenter` by default, or any corner) or turns them off with `Toasts::Off`. Toasts take the wizard's colors and font from the `--sk-*` tokens; Ding's own `--tst-*` properties are there for anything more.
+
 ## Footer
 
 The foot of every page carries your application's own lines on the left and SetupKit's credit on the right. `version` shows your version beside the application's name, `footer` adds a line such as a copyright notice, and `footer_link` adds a link such as your documentation or support. Write them in English: they are translated with your `translations` like everything else, and `:year` becomes the current year. Links open in a new tab unless they are a path on your own site.
@@ -176,6 +190,10 @@ To replace the whole stylesheet instead, put your own at `public/vendor/setupkit
 ```sh
 cargo test
 ```
+
+## Third-party code
+
+`public/ding.js` is [Ding](https://github.com/YusufCeng1z/ding) 0.0.9 by Yusuf Cengiz, vendored unmodified under the MIT license, which its header carries.
 
 ## License
 

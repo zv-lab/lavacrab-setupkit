@@ -87,6 +87,10 @@ impl Step for Migrations {
         "Create the tables"
     }
 
+    fn done(&self) -> &'static str {
+        "Tables created"
+    }
+
     async fn checks(&self, context: &Context) -> laravel::Result<Vec<Check>> {
         let pending = pending(context).await?;
         let total = context.migrations.len();
