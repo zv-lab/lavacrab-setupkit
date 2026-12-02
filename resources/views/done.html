@@ -7,23 +7,25 @@
 {% block meta %}{{ "Setup complete"|t(locale) }}{% endblock %}
 
 {% block content %}
-    <div class="sk-done-mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48">
-            <circle cx="24" cy="24" r="22" />
-            <path d="M14 25l7 7 13-15" />
-        </svg>
-    </div>
+    <div class="sk-done">
+        <div class="sk-done-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="22" />
+                <path d="M14 25l7 7 13-15" />
+            </svg>
+        </div>
 
-    <h1 class="sk-title">{{ ":name is ready"|t(locale, name=name) }}</h1>
-    <p class="sk-lead">{{ "Setup is finished and this page is now closed for good."|t(locale) }}</p>
+        <h1 class="sk-title">{{ ":name is ready"|t(locale, name=name) }}</h1>
+        <p class="sk-lead">{{ "Setup is finished and this page is now closed for good."|t(locale) }}</p>
 
-    {% if restart %}
-        <p class="sk-note">
-            {{ "Restart any queue workers so they pick up the new database settings. The web server already uses them."|t(locale) }}
-        </p>
-    {% endif %}
+        {% if restart %}
+            <p class="sk-note">
+                {{ "Restart any queue workers so they pick up the new database settings. The web server already uses them."|t(locale) }}
+            </p>
+        {% endif %}
 
-    <div class="sk-actions">
-        <a class="sk-button" href="{{ home }}">{{ "Open :name"|t(locale, name=name) }}</a>
+        <div class="sk-actions">
+            <a class="sk-button is-large" href="{{ home }}">{{ "Open :name"|t(locale, name=name) }}</a>
+        </div>
     </div>
 {% endblock %}

@@ -186,12 +186,38 @@
 
 .sk-path-step {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
     padding: 0.5rem 0;
     font-size: 15px;
     color: color-mix(in oklab, var(--sk-rail-ink) 70%, var(--sk-rail-bg));
+}
+
+/* A step the visitor can go back to is a link; the rest are the same shape without one. */
+.sk-path-item {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.sk-path-item .sk-node {
+    transition: box-shadow 120ms;
+}
+
+a.sk-path-item:hover .sk-node {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-rail-ink) 20%, transparent);
+}
+
+a.sk-path-item:hover .sk-path-title {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--sk-rail-ink) 50%, transparent);
+    text-underline-offset: 4px;
+}
+
+.sk a.sk-path-item:focus-visible {
+    outline: 2px solid var(--sk-rail-ink);
+    outline-offset: 4px;
+    border-radius: 999px;
 }
 
 .sk-path-step + .sk-path-step::before {
@@ -382,6 +408,38 @@
 .sk-credit-version {
     color: var(--sk-faint);
     font-variant-numeric: tabular-nums;
+}
+
+/* Back to the step before, above the title. */
+.sk-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: -0.5rem 0 1rem -0.25rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    border-radius: var(--sk-radius-small);
+    color: var(--sk-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+        color 120ms,
+        background-color 120ms;
+}
+
+.sk-back:hover {
+    color: var(--sk-ink);
+    background: var(--sk-sunken);
+}
+
+.sk-back svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .sk-title {
@@ -1200,12 +1258,47 @@
     }
 }
 
-/* Done: the one moment of motion, a check drawn once. */
+/* Done: the one moment of motion, a check drawn once, in the middle of the stage. */
+
+.sk-stage-body:has(> .sk-done) {
+    display: grid;
+    place-items: center;
+    margin-inline: auto;
+}
+
+.sk-done {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 30rem;
+    text-align: center;
+}
+
+.sk-done .sk-lead {
+    margin-bottom: 1.75rem;
+}
+
+.sk-done .sk-note {
+    margin-bottom: 2rem;
+}
+
+.sk-done .sk-actions {
+    justify-content: center;
+    margin-top: 0;
+}
+
+.sk-button.is-large {
+    height: 3rem;
+    padding: 0 1.75rem;
+    font-size: 16px;
+}
 
 .sk-done-mark {
-    width: 4rem;
-    height: 4rem;
+    width: 4.5rem;
+    height: 4.5rem;
     margin-bottom: 1.75rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 10px color-mix(in oklab, var(--sk-accent-wash) 60%, transparent);
 }
 
 .sk-done-mark svg {

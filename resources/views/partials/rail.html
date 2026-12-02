@@ -7,15 +7,17 @@
     <ol class="sk-path">
         {% for item in progress %}
             <li class="sk-path-step is-{{ item.state }}"{% if item.state == "current" %} aria-current="step"{% endif %}>
-                <span class="sk-node" aria-hidden="true">
-                    {% if item.state == "done" %}
-                        <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
-                    {% else %}
-                        {{ loop.index }}
-                    {% endif %}
-                </span>
-                <span class="sk-path-title">{{ item.title }}</span>
-                {% if item.state == "done" %}<span class="sk-sr-only">{{ "(done)"|t(locale) }}</span>{% endif %}
+                {% if item.url %}<a class="sk-path-item" href="{{ item.url }}">{% else %}<span class="sk-path-item">{% endif %}
+                    <span class="sk-node" aria-hidden="true">
+                        {% if item.state == "done" %}
+                            <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                        {% else %}
+                            {{ loop.index }}
+                        {% endif %}
+                    </span>
+                    <span class="sk-path-title">{{ item.title }}</span>
+                    {% if item.state == "done" %}<span class="sk-sr-only">{{ "(done)"|t(locale) }}</span>{% endif %}
+                {% if item.url %}</a>{% else %}</span>{% endif %}
             </li>
         {% endfor %}
     </ol>

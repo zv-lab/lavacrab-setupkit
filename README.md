@@ -50,6 +50,8 @@ Start the server and open the address it logs together with the setup token. `./
 
 A step looks at the world to decide whether it's complete, so the wizard always resumes at the first open step, and an application that was set up by hand only asks for what's missing.
 
+Visitors can go back: each step links to the one before, and the path in the rail links to every step up to the open one. A finished step opens with its fields filled from what it saved, a **Save changes** button that runs it again, and **Keep it as it is** to move on. Show the saved values in `fields`, and let `run` change what an earlier run made rather than make it twice.
+
 ```rust
 use lavacrab_setupkit::{Context, Field, Input, Rejection, Step, Width, async_trait};
 
@@ -170,6 +172,27 @@ impl Extension for DemoData {
 ```
 
 **Optional steps.** `Field::checkbox("demo", "Add the demo projects").checked(true)` draws a box to tick, and `input.checked("demo")` reads it. A step counts as complete when `is_complete` says so; for a choice that leaves nothing in the database, such as declining demo data, call `context.remember("demo")` in `run` and check `context.remembers("demo")` in `is_complete`. The choice is kept in the installer's storage directory.
+
+**Arriving signed in.** The finish page's button opens `home`. To have it open the application already signed in as the account the wizard just made, give a `Handoff` that returns a one-time link, and a route of your own that redeems it:
+
+```rust
+use lavacrab_setupkit::{Context, Handoff, async_trait};
+
+struct SignIn;
+
+#[async_trait]
+impl Handoff for SignIn {
+    async fn url(&self, _context: &Context) -> laravel::Result<String> {
+        let ticket = laravel::str::random(48);
+        laravel::cache::put(&format!("setup-sign-in:{ticket}"), first_user_id().await?, 10.minutes()).await?;
+        Ok(format!("/setup/sign-in/{ticket}"))
+    }
+}
+
+SetupKit::new("Acme").handoff(SignIn)
+```
+
+Only the browser holding the setup token sees the finish page, but keep the link short-lived and pull it from the cache when it's used. When the handoff fails, the button falls back to `home`.
 
 ## Toasts
 

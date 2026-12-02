@@ -87,5 +87,8 @@
     "The server wants a password for this user.": "Server meminta kata sandi untuk pengguna ini.",
     "There's no user called :username on this server.": "Tidak ada pengguna bernama :username di server ini.",
     "There's no database called :database on this server. Create it first, or check the name.": "Tidak ada database bernama :database di server ini. Buat dulu, atau periksa namanya.",
-    "Nothing answered at :host::port. Check the host and port, and that the database server is running.": "Tidak ada yang menjawab di :host::port. Periksa host dan port, dan pastikan server database berjalan."
+    "Nothing answered at :host::port. Check the host and port, and that the database server is running.": "Tidak ada yang menjawab di :host::port. Periksa host dan port, dan pastikan server database berjalan.",
+    "Back to :step": "Kembali ke :step",
+    "Save changes": "Simpan perubahan",
+    "Changes saved": "Perubahan disimpan"
 }

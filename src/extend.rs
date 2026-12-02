@@ -31,6 +31,17 @@ pub trait Requirement: Send + Sync + 'static {
     async fn check(&self, context: &Context) -> laravel::Result<Check>;
 }
 
+/// Where the finish page's button leads, worked out as setup ends: such as a one-time link
+/// that signs the first account in, so nobody types the password they have just chosen. Set it
+/// with [`SetupKit::handoff`]; without one, the button opens [`SetupKit::home`].
+///
+/// The finish page only opens in the browser that holds the setup token, so a link made here
+/// reaches nobody else. Keep it short-lived and good for one use all the same.
+#[async_trait::async_trait]
+pub trait Handoff: Send + Sync + 'static {
+    async fn url(&self, context: &Context) -> laravel::Result<String>;
+}
+
 /// New wording for a step, including the built-in ones. Text is English and gets translated
 /// like the step's own. Apply it with [`SetupKit::relabel`].
 #[derive(Debug, Clone, Copy, Default)]

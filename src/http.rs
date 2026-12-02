@@ -15,7 +15,8 @@ use crate::{FooterItem, Rail, Scheme, SetupKit, Toasts, gate};
 
 const TOKEN_COOKIE: &str = "setupkit_token";
 const LOCALE_COOKIE: &str = "setupkit_locale";
-/// Names what just finished (`token` or a step's key) for the next page to announce.
+/// Names what just finished (`token`, a step's key, or `saved` for a step run again) for the
+/// next page to announce.
 const NOTICE_COOKIE: &str = "setupkit_notice";
 
 pub(crate) fn register(kit: &SetupKit, app: &mut Registrar) {
@@ -239,8 +240,10 @@ impl Layout {
 /// The notice the previous request left, as a toast in the visitor's language.
 fn notice(context: &Context, steps: &[Arc<dyn Step>], request: &Request) -> Option<Toast> {
     let key = request.cookie(NOTICE_COOKIE)?;
-    if key == "token" {
-        return Some(Toast::success(context.translate("Setup token verified")));
+    match key.as_str() {
+        "token" => return Some(Toast::success(context.translate("Setup token verified"))),
+        "saved" => return Some(Toast::success(context.translate("Changes saved"))),
+        _ => {}
     }
     let step = steps.iter().find(|step| step.key() == key)?;
     let params = BTreeMap::from([("step".to_owned(), context.translate(step.title()))]);
@@ -289,6 +292,8 @@ struct Language {
 struct Progress {
     title: String,
     state: &'static str,
+    /// Set for the steps the visitor may go back to, and the one that is open.
+    url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -316,6 +321,15 @@ enum Position {
 }
 
 impl Position {
+    /// Whether the visitor may open step `index` from here: any step up to the open one.
+    fn reachable(self, index: usize) -> bool {
+        match self {
+            Position::Locked | Position::Finished => false,
+            Position::Verified { open } => index <= open,
+            Position::Step { current, open } => index <= open && index != current,
+        }
+    }
+
     fn state(self, index: usize) -> &'static str {
         match self {
             Position::Locked => "upcoming",
@@ -338,10 +352,12 @@ fn layout(context: &Context, steps: &[Arc<dyn Step>], position: Position) -> Lay
             Position::Locked => "current",
             _ => "done",
         },
+        url: matches!(position, Position::Step { .. }).then(|| "/install".to_owned()),
     }];
     progress.extend(steps.iter().enumerate().map(|(index, step)| Progress {
         title: context.translate(step.title()),
         state: position.state(index),
+        url: position.reachable(index).then(|| step_url(step.as_ref())),
     }));
 
     Layout {
@@ -535,6 +551,8 @@ struct StepPage {
     action: String,
     complete: bool,
     next_url: String,
+    back_url: String,
+    back_title: String,
     checks: Vec<CheckView>,
     fields: Vec<FieldView>,
     error: Option<String>,
@@ -625,6 +643,13 @@ async fn render_step(
         next_url: steps
             .get(index + 1)
             .map_or_else(|| "/install/finish".to_owned(), |next| step_url(next.as_ref())),
+        back_url: index
+            .checked_sub(1)
+            .map_or_else(|| "/install".to_owned(), |previous| step_url(steps[previous].as_ref())),
+        back_title: index.checked_sub(1).map_or_else(
+            || context.translate("Setup token"),
+            |previous| context.translate(steps[previous].title()),
+        ),
         checks: checks
             .into_iter()
             .map(|check| CheckView {
@@ -737,9 +762,11 @@ pub async fn submit(
         return render_step(&context, &steps, index, open, Some(&input), Some(rejection), None).await;
     }
 
+    // A step run again after going back says so, rather than announcing it for the first time.
+    let notice = if index < open { "saved" } else { steps[index].key() };
     let open = first_incomplete(&steps, &context).await?;
     Ok(Redirect::to(next_url(&steps, open))
-        .with_cookie(notice_cookie(steps[index].key()))
+        .with_cookie(notice_cookie(notice))
         .into_response())
 }
 
@@ -769,9 +796,17 @@ pub async fn finish(
 
     kit.inner.mark_installed()?;
 
+    let home = match &kit.inner.handoff {
+        Some(handoff) => handoff.url(&context).await.unwrap_or_else(|error| {
+            tracing::warn!(%error, "The setup handoff failed; the finish page links home instead");
+            kit.inner.home.clone()
+        }),
+        None => kit.inner.home.clone(),
+    };
+
     let mut page = DonePage {
         layout: layout(&context, &steps, Position::Finished),
-        home: kit.inner.home.clone(),
+        home,
         restart: !kit.inner.drivers.is_empty(),
     };
 

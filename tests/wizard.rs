@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use lavacrab_setupkit::{
-    Context, Extension, Field, Input, Labels, Rail, Rejection, RequireHttps, Scheme, SetupKit, Step, Theme, Toasts,
-    async_trait,
+    Context, Extension, Field, Handoff, Input, Labels, Rail, Rejection, RequireHttps, Scheme, SetupKit, Step, Theme,
+    Toasts, async_trait,
 };
 
 /// A step that stores a greeting in `.env`, so each test's progress stays in its own file.
@@ -560,4 +560,103 @@ async fn every_kind_of_field_has_a_component(app: Application) -> laravel::Resul
 #[should_panic(expected = "without event handlers")]
 fn a_field_refuses_event_handler_attributes() {
     let _ = Field::text("name", "Name").attribute("onfocus", "alert(1)");
+}
+
+#[laravel::test(app = create)]
+async fn going_back_reopens_a_finished_step_to_change_it(app: Application) -> laravel::Result<()> {
+    let token = token().await?;
+
+    app.get("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_see("Back to Requirements")
+        .assert_see_html(r#"<a class="sk-path-item" href="/install/requirements">"#)
+        .assert_see_html(r#"<a class="sk-path-item" href="/install">"#);
+
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "Hello")])
+        .await
+        .assert_redirect_to("/install/finish");
+
+    app.get("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .assert_see("Save changes")
+        .assert_see("Keep it as it is");
+
+    let saved = app
+        .post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "Hi there")])
+        .await;
+    saved.assert_redirect_to("/install/finish");
+
+    app.get("/install/finish")
+        .cookie("setupkit_token", &token)
+        .with_cookies_from(&saved)
+        .await
+        .assert_ok()
+        .assert_see("Changes saved");
+
+    Ok(())
+}
+
+struct WelcomeLink;
+
+#[async_trait]
+impl Handoff for WelcomeLink {
+    async fn url(&self, context: &Context) -> laravel::Result<String> {
+        Ok(format!("/home?from=setup&locale={}", context.locale()))
+    }
+}
+
+struct BrokenLink;
+
+#[async_trait]
+impl Handoff for BrokenLink {
+    async fn url(&self, _context: &Context) -> laravel::Result<String> {
+        Err(laravel::Error::msg("no account to sign in"))
+    }
+}
+
+async fn finish_with(app: &Application) -> laravel::Result<String> {
+    let token = token().await?;
+    app.post("/install/greeting")
+        .cookie("setupkit_token", &token)
+        .form([("greeting", "Hello")])
+        .await
+        .assert_redirect_to("/install/finish");
+
+    Ok(app
+        .get("/install/finish")
+        .cookie("setupkit_token", &token)
+        .await
+        .assert_ok()
+        .text())
+}
+
+fn create_with_handoff() -> Application {
+    configure_with(SetupKit::new("Acme").step(Greeting).home("/home").handoff(WelcomeLink)).create()
+}
+
+fn create_with_broken_handoff() -> Application {
+    configure_with(SetupKit::new("Acme").step(Greeting).home("/home").handoff(BrokenLink)).create()
+}
+
+#[laravel::test(app = create_with_handoff)]
+async fn a_handoff_decides_where_the_finish_page_leads(app: Application) -> laravel::Result<()> {
+    let page = finish_with(&app).await?;
+    assert!(page.contains(r#"href="/home?from=setup&amp;locale=en""#), "{page}");
+
+    Ok(())
+}
+
+#[laravel::test(app = create_with_broken_handoff)]
+async fn a_failed_handoff_leads_home(app: Application) -> laravel::Result<()> {
+    let page = finish_with(&app).await?;
+    assert!(page.contains(r#"href="/home""#), "{page}");
+
+    Ok(())
 }

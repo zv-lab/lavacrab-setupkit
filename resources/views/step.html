@@ -7,6 +7,11 @@
 {% block meta %}{{ "Step :number of :steps"|t(locale, number=number, steps=total) }}{% endblock %}
 
 {% block content %}
+    <a class="sk-back" href="{{ back_url }}">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
+        {{ "Back to :step"|t(locale, step=back_title) }}
+    </a>
+
     <h1 class="sk-title">{{ title }}</h1>
     <p class="sk-lead">{{ description }}</p>
 
@@ -39,7 +44,7 @@
             {% if complete and not fields %}
                 <a class="sk-button" href="{{ next_url }}">{{ "Continue"|t(locale) }}</a>
             {% else %}
-                <button type="submit" class="sk-button"><span class="sk-button-label">{{ action }}</span></button>
+                <button type="submit" class="sk-button"><span class="sk-button-label">{% if complete %}{{ "Save changes"|t(locale) }}{% else %}{{ action }}{% endif %}</span></button>
                 {% if complete %}
                     <a class="sk-button is-quiet" href="{{ next_url }}">{{ "Keep it as it is"|t(locale) }}</a>
                 {% endif %}

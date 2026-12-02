@@ -45,7 +45,7 @@ use laravel::foundation::ServiceProvider;
 
 pub use async_trait::async_trait;
 pub use env_file::EnvFile;
-pub use extend::{Extension, Labels, RequireHttps, Requirement};
+pub use extend::{Extension, Handoff, Labels, RequireHttps, Requirement};
 pub use step::{Check, CheckState, Choice, Context, Field, FieldKind, Input, Rejection, Step, Width};
 pub use steps::database::Driver;
 pub use theme::{Rail, Scheme, Theme, Toasts};
@@ -82,6 +82,7 @@ pub(crate) struct Inner {
     placed: Vec<(Placement, Arc<dyn Step>)>,
     labels: HashMap<&'static str, Labels>,
     pub(crate) requirements: Vec<Arc<dyn Requirement>>,
+    pub(crate) handoff: Option<Arc<dyn Handoff>>,
     pub(crate) translations: Translations,
     pub(crate) locales: Vec<(String, String)>,
     /// Flag images by locale code, as URLs.
@@ -124,6 +125,7 @@ impl SetupKit {
                 placed: Vec::new(),
                 labels: HashMap::new(),
                 requirements: Vec::new(),
+                handoff: None,
                 translations: Translations::bundled(),
                 locales: vec![
                     ("en".into(), "English".into()),
@@ -231,6 +233,12 @@ impl SetupKit {
     /// Adds a check to the requirements step, such as [`RequireHttps`].
     pub fn requirement(self, requirement: impl Requirement) -> Self {
         self.configure(|inner| inner.requirements.push(Arc::new(requirement)))
+    }
+
+    /// Decides where the finish page's button leads, such as a link that signs the first
+    /// account in. See [`Handoff`].
+    pub fn handoff(self, handoff: impl Handoff) -> Self {
+        self.configure(|inner| inner.handoff = Some(Arc::new(handoff)))
     }
 
     /// Applies an [`Extension`], a bundle of the changes above.
