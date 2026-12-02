@@ -19,10 +19,8 @@ impl Requirements {
         let key = laravel::config().app.key.as_deref().is_some_and(|key| !key.is_empty());
 
         vec![
-            Check::new("The environment file can be written", env_file.is_writable())
-                .detail(env_file.path().display().to_string()),
-            Check::new("The storage directory can be written", storage_writable)
-                .detail(runtime.storage.display().to_string()),
+            Check::new("The environment file can be written", env_file.is_writable()).detail(shown(env_file.path())),
+            Check::new("The storage directory can be written", storage_writable).detail(shown(&runtime.storage)),
             Check::new("An encryption key is set", key).detail(if runtime.generated_key {
                 context.translate("Generated for you and saved as APP_KEY.")
             } else {
@@ -66,4 +64,9 @@ impl Step for Requirements {
             Err(Rejection::message("Fix the failing requirements, then check again."))
         }
     }
+}
+
+/// A path as the visitor reads it: relative paths without the leading `./`.
+fn shown(path: &std::path::Path) -> String {
+    path.strip_prefix(".").unwrap_or(path).display().to_string()
 }

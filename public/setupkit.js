@@ -25,7 +25,21 @@
             submit.disabled = !complete;
         };
 
-        token.addEventListener('input', update);
+        // A rejected token stops looking wrong as soon as the visitor changes it.
+        const rejected = token.value;
+        const clearError = () => {
+            if (token.value === rejected || !field.classList.contains('has-error')) {
+                return;
+            }
+            field.classList.remove('has-error');
+            token.removeAttribute('aria-invalid');
+            document.getElementById('token-error')?.remove();
+        };
+
+        token.addEventListener('input', () => {
+            update();
+            clearError();
+        });
         update();
     }
 

@@ -19,7 +19,7 @@
                         {% if item.flag %}<img class="sk-flag" src="{{ item.flag }}" alt="" width="20" height="15">{% else %}<span class="sk-flag is-code">{{ item.code|upper }}</span>{% endif %}
                         <span class="sk-menu-label">{{ item.label }}</span>
                         <span class="sk-menu-code">{{ item.code|upper }}</span>
-                        {% if item.current %}<svg class="sk-menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>{% endif %}
+                        <svg class="sk-menu-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
                     </a>
                 </li>
             {% endfor %}
