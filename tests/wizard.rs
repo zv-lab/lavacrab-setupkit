@@ -660,3 +660,41 @@ async fn a_failed_handoff_leads_home(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+/// An application using the `.env` in `directory`, started the way the installer's own processes
+/// are: with the empty APP_KEY the server started with in their environment.
+fn start_with_env_file(directory: &std::path::Path) -> Application {
+    let storage = directory.join("setupkit").to_string_lossy().into_owned();
+    let env_file = directory.join(".env").to_string_lossy().into_owned();
+
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(|providers| {
+            providers.add(SetupKit::new("Acme").step(Greeting));
+        })
+        .with_envs([
+            ("APP_KEY", ""),
+            ("SETUPKIT_ENABLED", "true"),
+            ("SETUPKIT_STORAGE", storage.as_str()),
+            ("SETUPKIT_ENV_FILE", env_file.as_str()),
+        ])
+        .create()
+}
+
+#[laravel::test]
+async fn the_key_generated_at_startup_is_the_one_every_later_process_uses() {
+    let directory = std::env::temp_dir().join(format!("setupkit-key-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join(".env"), "APP_NAME=Acme\nAPP_KEY=\n").unwrap();
+
+    let server = start_with_env_file(&directory);
+    let key = server.config().app.key.clone().expect("the installer generates a key");
+    let saved = std::fs::read_to_string(directory.join(".env")).unwrap();
+    assert_eq!(saved, format!("APP_NAME=Acme\nAPP_KEY={key}\n"));
+
+    // Such as `migrate`, which the tables step runs while the server keeps its key.
+    let migrate = start_with_env_file(&directory);
+    assert_eq!(migrate.config().app.key.as_deref(), Some(key.as_str()));
+    assert_eq!(std::fs::read_to_string(directory.join(".env")).unwrap(), saved);
+}

@@ -401,12 +401,18 @@ impl ServiceProvider for SetupKit {
             // A fresh copy has no `.env` yet, so start from the example the way `key:generate` does.
             created_env_file = env_file.create_from(&base_path.join(".env.example")).unwrap_or(false);
 
-            // Sessions and cookies need a key before the first page renders.
+            // Sessions and cookies need a key before the first page renders. A process the
+            // installer starts, such as `migrate`, inherits the empty APP_KEY the server started
+            // with, so it takes the key saved since then instead of replacing it with a new one.
             if config.app.key.as_deref().is_none_or(str::is_empty) {
-                let key = Encrypter::generate_key(config.app.cipher);
-                if env_file.set(&[("APP_KEY", &key)]).is_ok() {
-                    config.app.key = Some(key);
-                    generated_key = true;
+                if let Some(saved) = env_file.get("APP_KEY").filter(|key| !key.is_empty()) {
+                    config.app.key = Some(saved);
+                } else {
+                    let key = Encrypter::generate_key(config.app.cipher);
+                    if env_file.set(&[("APP_KEY", &key)]).is_ok() {
+                        config.app.key = Some(key);
+                        generated_key = true;
+                    }
                 }
             }
         }
