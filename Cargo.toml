@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.99"
 description = "LavaCrab SetupKit: a WordPress-style setup wizard for Laravel for Rust applications"
 license = "MIT"
+repository = "https://github.com/zv-lab/lavacrab-setupkit"
 readme = "README.md"
 keywords = ["laravel", "installer", "setup", "wizard"]
 categories = ["web-programming"]
@@ -26,3 +27,7 @@ tracing = "0.1"
 
 [dev-dependencies]
 laravel-rust = { version = "0.1", default-features = false, features = ["database-sqlite", "minijinja"] }
+
+# A database driver is needed to build; docs.rs builds with every one.
+[package.metadata.docs.rs]
+features = ["postgres", "mysql", "sqlite"]
