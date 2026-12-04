@@ -1,6 +1,6 @@
 [package]
 name = "lavacrab-setupkit"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "LavaCrab SetupKit: a WordPress-style setup wizard for Laravel for Rust applications"
@@ -19,14 +19,14 @@ sqlite = ["laravel-rust/database-sqlite"]
 
 [dependencies]
 async-trait = "0.1"
-laravel-rust = { version = "0.1", default-features = false, features = ["database", "minijinja"] }
+laravel-rust = { version = "0.2", default-features = false, features = ["database", "minijinja"] }
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 
 [dev-dependencies]
-laravel-rust = { version = "0.1", default-features = false, features = ["database-sqlite", "minijinja"] }
+laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite", "minijinja"] }
 
 # A database driver is needed to build; docs.rs builds with every one.
 [package.metadata.docs.rs]

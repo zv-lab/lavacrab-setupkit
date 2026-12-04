@@ -19,7 +19,7 @@ Then `/install` closes for good. The wizard is server-rendered with MiniJinja an
 
 ```toml
 [dependencies]
-lavacrab-setupkit = { version = "0.1", features = ["postgres"] }
+lavacrab-setupkit = { version = "0.2", features = ["postgres"] }
 ```
 
 Enable the features for the databases the wizard may offer: `postgres`, `mysql` or `sqlite`. They turn on the matching `laravel-rust` database drivers.
